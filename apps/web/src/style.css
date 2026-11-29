@@ -96,3 +96,15 @@ td small { margin-top:4px; color:#74859c; font-size:10px; }
 .text-button:hover { text-decoration:underline; }
 .text-button.danger { color:#ff9a9a; }
 @media (max-width:680px) { .detail-actions { justify-content:flex-start; } }
+
+
+.supplier-panel { margin-bottom: 22px; }
+.supplier-panel .panel-heading h2 { display: flex; align-items: center; gap: 10px; }
+.supplier-list { display: grid; gap: 0; margin-top: 12px; }
+.supplier-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line, #e5e7eb); }
+.supplier-row > div:first-child { display: grid; gap: 3px; min-width: 0; }
+.supplier-row small { color: var(--muted, #7b8493); overflow-wrap: anywhere; }
+.supplier-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+@media (max-width: 640px) {
+  .supplier-row { align-items: flex-start; flex-direction: column; gap: 8px; }
+}
