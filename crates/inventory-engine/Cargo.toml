@@ -5,3 +5,6 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+inventory-domain = { path = "../domain" }
+fifo-engine = { path = "../fifo-engine" }
+thiserror.workspace = true
