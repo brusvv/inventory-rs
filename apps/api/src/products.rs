@@ -22,10 +22,14 @@ impl ApiError {
         }
     }
     pub(crate) fn not_found(message: impl Into<String>) -> Self {
-        Self { error: message.into() }
+        Self {
+            error: message.into(),
+        }
     }
     pub(crate) fn conflict(message: impl Into<String>) -> Self {
-        Self { error: message.into() }
+        Self {
+            error: message.into(),
+        }
     }
     pub(crate) fn internal() -> Self {
         Self {
