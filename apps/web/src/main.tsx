@@ -189,15 +189,26 @@ function App() {
     <main className="app-shell">
       <header className="topbar">
         <a className="brand" href="#"><span className="brand-mark">IR</span><span><b>Inventory RS</b><small>Склад и финансы</small></span></a>
-        <span className="environment"><i /> FOUNDATION</span>
+        <div className="topbar-actions">{token && user ? <><span className="user-label">{user.display_name}</span><button className="secondary logout-button" onClick={() => void logout()}>Выйти</button></> : <span className="environment"><i /> FOUNDATION</span>}</div>
       </header>
 
+      {error && <div className="alert" role="alert">{error}<button onClick={() => setError('')}>×</button></div>}
+      {!token ? <section className="login-panel">
+        <div className="login-card">
+          <p className="eyebrow">ЗАЩИЩЁННЫЙ ДОСТУП</p>
+          <h1>Вход в Inventory RS</h1>
+          <p className="subheading">Используй учётную запись владельца, созданную при первом запуске.</p>
+          <form onSubmit={submitLogin} className="login-form">
+            <label>Email<input name="email" type="email" autoComplete="username" required /></label>
+            <label>Пароль<input name="password" type="password" autoComplete="current-password" required /></label>
+            <button className="primary" disabled={saving}>{saving ? 'Входим…' : 'Войти'}</button>
+          </form>
+        </div>
+      </section> : <>
       <section className="page-heading">
         <div><p className="eyebrow">УПРАВЛЕНИЕ ДАННЫМИ</p><h1>Каталог товаров</h1><p className="subheading">Товары и отдельно учитываемые варианты. Данные хранятся в PostgreSQL.</p></div>
         <button className="primary" onClick={() => setShowProductForm((v) => !v)}>＋ Новый товар</button>
       </section>
-
-      {error && <div className="alert" role="alert">{error}<button onClick={() => setError('')}>×</button></div>}
 
       {showProductForm && <section className="form-panel">
         <div className="panel-heading"><div><p className="eyebrow">КАТАЛОГ</p><h2>Новый товар</h2></div><button className="icon-button" onClick={() => setShowProductForm(false)}>×</button></div>
@@ -251,6 +262,7 @@ function App() {
         </section>
       </section>
       <footer className="footer"><span>Inventory RS · Foundation 0.1</span><span>PostgreSQL · Rust · React</span></footer>
+      </>}
     </main>
   );
 }
