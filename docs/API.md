@@ -2,12 +2,51 @@
 
 Base path: `/api/v1`
 
-This is an early development API. It is not authenticated and must remain bound to loopback until authentication, authorization, rate limiting and audit middleware are implemented.
+The API uses bearer sessions. Except for health and login, all current business endpoints require an active authenticated user. Role-based permissions are not enforced yet. Keep the development stack loopback-bound until the authorization model and security controls are complete.
 
 ## Health
 
 - `GET /health` — process health.
 - `GET /ready` — PostgreSQL connectivity.
+
+## Authentication
+
+### Bootstrap the first owner
+
+Set `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` before the first API startup. If the users table is empty, the API creates the owner account and assigns the `owner` role. The password must contain at least 12 characters.
+
+Bootstrap does nothing after the first user exists. Remove the bootstrap credentials from the environment after initial setup.
+
+### Login
+
+`POST /api/v1/auth/login`
+
+Request:
+
+```json
+{
+  "email": "admin@example.test",
+  "password": "replace-with-your-password"
+}
+```
+
+Returns a random bearer access token and basic user details. The token is shown once and must be treated as a secret.
+
+### Logout
+
+`POST /api/v1/auth/logout`
+
+Requires `Authorization: Bearer <access_token>`. Revokes the current session.
+
+### Authenticated requests
+
+Send:
+
+```http
+Authorization: Bearer <access_token>
+```
+
+Sessions expire after 30 days. The database stores only a SHA-256 hash of the token. Passwords are hashed with Argon2. The current browser UI keeps the token in memory and requires a new login after refresh.
 
 ## Products
 
@@ -15,6 +54,7 @@ This is an early development API. It is not authenticated and must remain bound 
 
 `GET /api/v1/products?limit=50&offset=0`
 
+- Requires authentication.
 - Default limit: 50.
 - Maximum limit: 100.
 - Negative offsets are normalized to zero.
@@ -23,6 +63,8 @@ This is an early development API. It is not authenticated and must remain bound 
 ### Create product
 
 `POST /api/v1/products`
+
+Requires authentication.
 
 Request:
 
@@ -45,11 +87,13 @@ Request:
 
 `GET /api/v1/products/{product_id}/variants`
 
-Returns active variants for the product.
+Requires authentication. Returns active variants for the product.
 
 ### Create variant
 
 `POST /api/v1/products/{product_id}/variants`
+
+Requires authentication.
 
 Request:
 
@@ -80,6 +124,7 @@ JSON shape:
 { "error": "description" }
 ```
 
+- 401 — missing, expired, revoked or invalid bearer token.
 - 404 — referenced product does not exist.
 - 409 — duplicate SKU or variant code.
 - 422 — invalid domain input.
@@ -87,9 +132,9 @@ JSON shape:
 
 ## Current limitations
 
-- No authentication or authorization.
+- Role-based permission enforcement and user management are not implemented.
+- Login rate limiting and password reset are not implemented.
 - No update/archive endpoints yet.
 - No cursor pagination.
 - No OpenAPI document yet.
 - No idempotency key handling yet.
-- No rate limiting.
