@@ -25,6 +25,13 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+function formatDecimal(value: string | null): string {
+  if (!value) return '—';
+  const [whole, fraction = ''] = value.split('.');
+  const trimmed = fraction.replace(/0+$/, '');
+  return trimmed ? whole + ',' + trimmed : whole;
+}
+
 function App() {
   const [products, setProducts] = useState<Product[]>([]);
   const [variants, setVariants] = useState<Variant[]>([]);
@@ -189,7 +196,7 @@ function App() {
             </form>}
 
             <div className="variant-heading"><div><h3>Варианты</h3><p className="muted">Конфигурации, которые можно учитывать на складе отдельно</p></div><span className="count">{variants.length}</span></div>
-            {variants.length === 0 ? <div className="empty variants-empty"><b>Вариантов пока нет</b><p>Добавь первый вариант с нужными характеристиками.</p></div> : <div className="table-wrap"><table><thead><tr><th>Вариант</th><th>Диаметр</th><th>Толщина</th><th>Форма</th><th>Материал</th><th>Пена</th><th>Точек / уп.</th></tr></thead><tbody>{variants.map((variant) => <tr key={variant.id}><td><b>{variant.name}</b><small>{variant.variant_code}</small></td><td>{variant.diameter_mm ? variant.diameter_mm.replace('.', ',') + ' мм' : '—'}</td><td>{variant.thickness_mm ? variant.thickness_mm.replace('.', ',') + ' мм' : '—'}</td><td>{variant.shape || '—'}</td><td>{variant.material || '—'}</td><td>{variant.foam_present === null ? '—' : variant.foam_present ? 'Есть' : 'Нет'}</td><td>{variant.pieces_per_pack || '—'}</td></tr>)}</tbody></table></div>}
+            {variants.length === 0 ? <div className="empty variants-empty"><b>Вариантов пока нет</b><p>Добавь первый вариант с нужными характеристиками.</p></div> : <div className="table-wrap"><table><thead><tr><th>Вариант</th><th>Диаметр</th><th>Толщина</th><th>Форма</th><th>Материал</th><th>Пена</th><th>Точек / уп.</th></tr></thead><tbody>{variants.map((variant) => <tr key={variant.id}><td><b>{variant.name}</b><small>{variant.variant_code}</small></td><td>{variant.diameter_mm ? formatDecimal(variant.diameter_mm) + ' мм' : '—'}</td><td>{variant.thickness_mm ? formatDecimal(variant.thickness_mm) + ' мм' : '—'}</td><td>{variant.shape || '—'}</td><td>{variant.material || '—'}</td><td>{variant.foam_present === null ? '—' : variant.foam_present ? 'Есть' : 'Нет'}</td><td>{variant.pieces_per_pack || '—'}</td></tr>)}</tbody></table></div>}
           </>}
         </section>
       </section>
