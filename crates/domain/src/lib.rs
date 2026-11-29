@@ -103,6 +103,8 @@ pub enum ProductError {
     EmptyProductName,
     #[error("variant code and name must not be empty")]
     EmptyVariantIdentity,
+    #[error("diameter and thickness must be positive when specified")]
+    InvalidDimension,
     #[error("pieces per pack must be positive when specified")]
     InvalidPackSize,
 }
@@ -120,6 +122,11 @@ impl ProductVariant {
     pub fn validate(&self) -> Result<(), ProductError> {
         if self.variant_code.trim().is_empty() || self.name.trim().is_empty() {
             return Err(ProductError::EmptyVariantIdentity);
+        }
+        if self.diameter_mm.is_some_and(|value| value <= Decimal::ZERO)
+            || self.thickness_mm.is_some_and(|value| value <= Decimal::ZERO)
+        {
+            return Err(ProductError::InvalidDimension);
         }
         if self.pieces_per_pack.is_some_and(|value| value <= Decimal::ZERO) {
             return Err(ProductError::InvalidPackSize);
