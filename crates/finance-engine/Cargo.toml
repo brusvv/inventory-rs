@@ -5,7 +5,3 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-inventory-domain = { path = "../domain" }
-money-engine = { path = "../money-engine" }
-rust_decimal.workspace = true
-thiserror.workspace = true
