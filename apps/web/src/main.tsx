@@ -23,6 +23,7 @@ async function api<T>(path: string, init?: RequestInit, token?: string | null): 
     const payload = await response.json().catch(() => null) as { error?: string } | null;
     throw new Error(payload?.error ?? 'Request failed (' + response.status + ')');
   }
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
