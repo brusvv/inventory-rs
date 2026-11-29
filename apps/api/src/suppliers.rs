@@ -15,19 +15,19 @@ pub(crate) struct ApiError {
 
 impl ApiError {
     fn validation(message: impl Into<String>) -> Self {
-        Self { error: message.into() }
+        Self {\n            error: message.into(),\n        }
     }
     fn not_found() -> Self {
-        Self { error: "not found: active supplier does not exist".to_owned() }
+        Self {\n            error: "not found: active supplier does not exist".to_owned(),\n        }
     }
     fn conflict(message: impl Into<String>) -> Self {
         Self { error: message.into() }
     }
     fn internal() -> Self {
-        Self { error: "internal server error".to_owned() }
+        Self {\n            error: "internal server error".to_owned(),\n        }
     }
     fn unauthorized() -> Self {
-        Self { error: "unauthorized: invalid credentials or session".to_owned() }
+        Self {\n            error: "unauthorized: invalid credentials or session".to_owned(),\n        }
     }
 }
 
@@ -82,7 +82,7 @@ pub async fn list_suppliers(
     State(db): State<PgPool>,
     headers: HeaderMap,
 ) -> Result<Json<Vec<SupplierResponse>>, ApiError> {
-    let _actor_id = crate::auth::require_user(&db, &headers).await
+    let _actor_id = crate::auth::require_user(&db, &headers)\n        .await
         .map_err(|_| ApiError::unauthorized())?;
     let rows = sqlx::query_as::<_, SupplierResponse>(
         "SELECT id, name, external_reference, notes, status, version
@@ -161,7 +161,7 @@ pub async fn update_supplier(
             .await
             .map_err(|_| ApiError::internal())?;
             if exists {
-                Err(ApiError::conflict("conflict: supplier changed; reload it and retry"))
+                Err(ApiError::conflict(\n                    "conflict: supplier changed; reload it and retry",\n                ))
             } else {
                 Err(ApiError::not_found())
             }
@@ -198,7 +198,7 @@ pub async fn archive_supplier(
         .await
         .map_err(|_| ApiError::internal())?;
         if exists {
-            return Err(ApiError::conflict("conflict: supplier changed; reload it and retry"));
+            return Err(ApiError::conflict(\n                "conflict: supplier changed; reload it and retry",\n            ));
         }
         return Err(ApiError::not_found());
     }
