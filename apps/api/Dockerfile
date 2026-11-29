@@ -1,6 +1,7 @@
 FROM rust:1.88-bookworm AS builder
 WORKDIR /app
 COPY Cargo.toml Cargo.toml
+COPY Cargo.lock Cargo.lock
 COPY apps apps
 COPY crates crates
 COPY migrations migrations
