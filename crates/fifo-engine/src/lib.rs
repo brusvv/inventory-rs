@@ -31,12 +31,9 @@ pub enum FifoError {
 }
 
 /// Allocates demand across already-eligible layers in stable FIFO sequence.
-/// This is a pure calculation: persistence, locking, unknown-cost policy and
-/// replay activation belong to application/infrastructure layers.
-pub fn allocate(
-    demand: Decimal,
-    layers: &[CostLayer],
-) -> Result<Vec<Allocation>, FifoError> {
+/// Persistence, locking, unknown-cost policy and replay activation belong to
+/// application/infrastructure layers.
+pub fn allocate(demand: Decimal, layers: &[CostLayer]) -> Result<Vec<Allocation>, FifoError> {
     if demand <= Decimal::ZERO {
         return Err(FifoError::InvalidDemand);
     }
@@ -94,7 +91,8 @@ mod tests {
         let allocations = allocate(
             Decimal::from(12),
             &[layer("b", 2, 10, 150), layer("a", 1, 10, 100)],
-        ).expect("sufficient stock");
+        )
+        .expect("sufficient stock");
 
         assert_eq!(allocations.len(), 2);
         assert_eq!(allocations[0].layer_id, "a");
