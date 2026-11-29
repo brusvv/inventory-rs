@@ -16,10 +16,26 @@ pub struct ApiError {
 }
 
 impl ApiError {
-    fn bad_request(message: impl Into<String>) -> Self { Self { error: message.into() } }
-    fn not_found(message: impl Into<String>) -> Self { Self { error: message.into() } }
-    fn conflict(message: impl Into<String>) -> Self { Self { error: message.into() } }
-    fn internal() -> Self { Self { error: "internal server error".to_owned() } }
+    fn bad_request(message: impl Into<String>) -> Self {
+        Self {
+            error: message.into(),
+        }
+    }
+    fn not_found(message: impl Into<String>) -> Self {
+        Self {
+            error: message.into(),
+        }
+    }
+    fn conflict(message: impl Into<String>) -> Self {
+        Self {
+            error: message.into(),
+        }
+    }
+    fn internal() -> Self {
+        Self {
+            error: "internal server error".to_owned(),
+        }
+    }
 }
 
 impl IntoResponse for ApiError {
@@ -120,7 +136,9 @@ pub async fn create_product(
         brand: normalize_optional(input.brand),
         description: normalize_optional(input.description),
     };
-    product.validate().map_err(|error| ApiError::bad_request(error.to_string()))?;
+    product
+        .validate()
+        .map_err(|error| ApiError::bad_request(error.to_string()))?;
 
     let result = sqlx::query_as::<_, ProductResponse>(
         "INSERT INTO products (id, sku, name, brand, description)
@@ -179,7 +197,9 @@ pub async fn create_variant(
         foam_present: input.foam_present,
         pieces_per_pack: input.pieces_per_pack,
     };
-    variant.validate().map_err(|error| ApiError::bad_request(error.to_string()))?;
+    variant
+        .validate()
+        .map_err(|error| ApiError::bad_request(error.to_string()))?;
 
     let exists = sqlx::query_scalar::<_, bool>(
         "SELECT EXISTS(SELECT 1 FROM products WHERE id = $1 AND status = 'active')",
@@ -215,9 +235,9 @@ pub async fn create_variant(
 
     match result {
         Ok(created) => Ok((StatusCode::CREATED, Json(created))),
-        Err(error) if is_unique_violation(&error) => {
-            Err(ApiError::conflict("conflict: variant code already exists for product"))
-        }
+        Err(error) if is_unique_violation(&error) => Err(ApiError::conflict(
+            "conflict: variant code already exists for product",
+        )),
         Err(_) => Err(ApiError::internal()),
     }
 }
