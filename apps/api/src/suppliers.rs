@@ -26,12 +26,17 @@ impl ApiError {
     fn internal() -> Self {
         Self { error: "internal server error".to_owned() }
     }
+    fn unauthorized() -> Self {
+        Self { error: "unauthorized: invalid credentials or session".to_owned() }
+    }
 }
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = if self.error == "internal server error" {
             StatusCode::INTERNAL_SERVER_ERROR
+        } else if self.error.starts_with("unauthorized:") {
+            StatusCode::UNAUTHORIZED
         } else if self.error.starts_with("not found:") {
             StatusCode::NOT_FOUND
         } else if self.error.starts_with("conflict:") {
@@ -78,7 +83,7 @@ pub async fn list_suppliers(
     headers: HeaderMap,
 ) -> Result<Json<Vec<SupplierResponse>>, ApiError> {
     let _actor_id = crate::auth::require_user(&db, &headers).await
-        .map_err(|_| ApiError::validation("unauthorized: invalid credentials or session"))?;
+        .map_err(|_| ApiError::unauthorized())?;
     let rows = sqlx::query_as::<_, SupplierResponse>(
         "SELECT id, name, external_reference, notes, status, version
          FROM suppliers WHERE status = 'active' ORDER BY name, id",
