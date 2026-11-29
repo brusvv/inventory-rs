@@ -56,7 +56,7 @@ services:
     container_name: inventory-rs-caddy
     restart: unless-stopped
     environment:
-      INVENTORY_DOMAIN: ${INVENTORY_DOMAIN:-localhost}
+      INVENTORY_DOMAIN: ${INVENTORY_DOMAIN:-:80}
     ports:
       - "127.0.0.1:8082:80"
       - "127.0.0.1:8443:443"
