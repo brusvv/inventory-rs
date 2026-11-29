@@ -1,6 +1,6 @@
 mod config;
 
-use axum::{routing::get, Json, Router};
+use axum::{Json, Router, routing::get};
 use serde::Serialize;
 use sqlx::postgres::PgPoolOptions;
 use std::time::Duration;
@@ -12,7 +12,10 @@ struct Health {
 }
 
 async fn health() -> Json<Health> {
-    Json(Health { status: "ok", service: "inventory-api" })
+    Json(Health {
+        status: "ok",
+        service: "inventory-api",
+    })
 }
 
 #[derive(Clone)]
@@ -24,10 +27,16 @@ async fn readiness(
     axum::extract::State(state): axum::extract::State<AppState>,
 ) -> Result<Json<Health>, (axum::http::StatusCode, Json<Health>)> {
     match sqlx::query("SELECT 1").execute(&state.db).await {
-        Ok(_) => Ok(Json(Health { status: "ready", service: "inventory-api" })),
+        Ok(_) => Ok(Json(Health {
+            status: "ready",
+            service: "inventory-api",
+        })),
         Err(_) => Err((
             axum::http::StatusCode::SERVICE_UNAVAILABLE,
-            Json(Health { status: "not_ready", service: "inventory-api" }),
+            Json(Health {
+                status: "not_ready",
+                service: "inventory-api",
+            }),
         )),
     }
 }
@@ -54,7 +63,11 @@ async fn main() -> anyhow::Result<()> {
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(config.bind_addr).await?;
-    tracing::info!(address = %config.bind_addr, timezone = %config.timezone, "inventory API listening");
+    tracing::info!(
+        address = %config.bind_addr,
+        timezone = %config.timezone,
+        "inventory API listening"
+    );
     axum::serve(listener, app).await?;
     Ok(())
 }
