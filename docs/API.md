@@ -64,7 +64,7 @@ Sessions expire after 30 days. The database stores only a SHA-256 hash of the to
 
 `POST /api/v1/products`
 
-Requires authentication.
+Requires authentication. Returns the created product with `version: 1`.
 
 Request:
 
@@ -80,6 +80,32 @@ Request:
 - `name` is required and cannot be blank.
 - Blank optional strings are stored as NULL.
 - SKU must be unique when provided.
+
+### Update product
+
+`PATCH /api/v1/products/{product_id}`
+
+Requires authentication. This is a full replacement of the editable catalog fields, not a partial JSON merge. Include the version last read from the API:
+
+```json
+{
+  "expected_version": 1,
+  "sku": "Jade-Air-v2",
+  "name": "X-Raypad Jade Air v2",
+  "brand": "X-Raypad",
+  "description": "Updated description"
+}
+```
+
+A successful update increments `version`. If another request has already changed the record, the API returns `409` and does not overwrite the newer data. Reload the record before retrying.
+
+### Archive product
+
+`POST /api/v1/products/{product_id}/archive`
+
+Request: `{"expected_version": 2}`.
+
+Archiving is soft: the product remains in the database for historical references and is excluded from the active catalog. Active variants are archived in the same database transaction. No historical supply/order references are deleted.
 
 ## Product variants
 
@@ -115,6 +141,21 @@ Request:
 - Pieces per pack must be a positive whole number when specified.
 - Diameter, thickness and pack contents use decimal strings to avoid binary floating-point input.
 - `foam_present` is tri-state: true, false or null (not specified).
+- Responses include a monotonically increasing `version`.
+
+### Update variant
+
+`PATCH /api/v1/products/{product_id}/variants/{variant_id}`
+
+Uses the same fields as create plus the required `expected_version`. A successful update increments the version. Stale writes return `409`.
+
+### Archive variant
+
+`POST /api/v1/products/{product_id}/variants/{variant_id}/archive`
+
+Request: `{"expected_version": 1}`.
+
+Archiving is soft; the variant remains available to historical references and is omitted from the active variant list.
 
 ## Error responses
 
@@ -134,7 +175,7 @@ JSON shape:
 
 - Role-based permission enforcement and user management are not implemented.
 - Login rate limiting and password reset are not implemented.
-- No update/archive endpoints yet.
+- Product and variant update/archive endpoints are implemented with optimistic concurrency; full audit-event recording for catalog changes is still pending.
 - No cursor pagination.
 - No OpenAPI document yet.
 - No idempotency key handling yet.
