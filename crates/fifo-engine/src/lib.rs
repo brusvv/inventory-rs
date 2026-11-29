@@ -74,6 +74,7 @@ pub fn allocate(demand: Decimal, layers: &[CostLayer]) -> Result<Vec<Allocation>
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)]
 mod tests {
     use super::*;
 
