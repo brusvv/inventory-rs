@@ -1,6 +1,6 @@
 use std::env;
 
-use anyhow::{Context, bail};
+use anyhow::{anyhow, bail};
 use argon2::{
     Argon2,
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng},
@@ -80,7 +80,7 @@ pub async fn bootstrap_owner_if_configured(db: &PgPool) -> anyhow::Result<()> {
         let salt = SaltString::generate(&mut OsRng);
         let password_hash = Argon2::default()
             .hash_password(password.as_bytes(), &salt)
-            .context("failed to hash bootstrap administrator password")?
+            .map_err(|error| anyhow!("failed to hash bootstrap administrator password: {error}"))?
             .to_string();
 
         let user_id: Uuid = sqlx::query_scalar(
