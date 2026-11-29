@@ -11,29 +11,34 @@ use sqlx::{FromRow, PgPool};
 use uuid::Uuid;
 
 #[derive(Debug, Serialize)]
-pub struct ApiError {
+pub(crate) struct ApiError {
     error: String,
 }
 
 impl ApiError {
-    fn bad_request(message: impl Into<String>) -> Self {
+    pub(crate) fn bad_request(message: impl Into<String>) -> Self {
         Self {
             error: message.into(),
         }
     }
-    fn not_found(message: impl Into<String>) -> Self {
+    pub(crate) fn not_found(message: impl Into<String>) -> Self {
         Self {
             error: message.into(),
         }
     }
-    fn conflict(message: impl Into<String>) -> Self {
+    pub(crate) fn conflict(message: impl Into<String>) -> Self {
         Self {
             error: message.into(),
         }
     }
-    fn internal() -> Self {
+    pub(crate) fn internal() -> Self {
         Self {
             error: "internal server error".to_owned(),
+        }
+    }
+    pub(crate) fn unauthorized() -> Self {
+        Self {
+            error: "unauthorized: valid bearer token required".to_owned(),
         }
     }
 }
@@ -42,6 +47,8 @@ impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = if self.error == "internal server error" {
             StatusCode::INTERNAL_SERVER_ERROR
+        } else if self.error.starts_with("unauthorized:") {
+            StatusCode::UNAUTHORIZED
         } else if self.error.starts_with("not found:") {
             StatusCode::NOT_FOUND
         } else if self.error.starts_with("conflict:") {
