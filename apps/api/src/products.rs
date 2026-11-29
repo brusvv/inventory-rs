@@ -311,7 +311,9 @@ pub async fn create_variant(
         foam_present: input.foam_present,
         pieces_per_pack: input.pieces_per_pack,
     };
-    variant.validate().map_err(|error| ApiError::bad_request(error.to_string()))?;
+    variant
+        .validate()
+        .map_err(|error| ApiError::bad_request(error.to_string()))?;
 
     let exists = sqlx::query_scalar::<_, bool>(
         "SELECT EXISTS(SELECT 1 FROM products WHERE id = $1 AND status = 'active')",
@@ -321,7 +323,9 @@ pub async fn create_variant(
     .await
     .map_err(|_| ApiError::internal())?;
     if !exists {
-        return Err(ApiError::not_found("not found: active product does not exist"));
+        return Err(ApiError::not_found(
+            "not found: active product does not exist",
+        ));
     }
 
     let result = sqlx::query_as::<_, VariantResponse>(
@@ -347,7 +351,9 @@ pub async fn create_variant(
 
     match result {
         Ok(created) => Ok((StatusCode::CREATED, Json(created))),
-        Err(error) if is_unique_violation(&error) => Err(ApiError::conflict("conflict: variant code already exists for product")),
+        Err(error) if is_unique_violation(&error) => Err(ApiError::conflict(
+            "conflict: variant code already exists for product",
+        )),
         Err(_) => Err(ApiError::internal()),
     }
 }
@@ -398,10 +404,12 @@ pub async fn update_variant(
     .bind(input.expected_version)
     .fetch_optional(&db)
     .await
-    .map_err(|error| if is_unique_violation(&error) {
-        ApiError::conflict("conflict: variant code already exists for product")
-    } else {
-        ApiError::internal()
+    .map_err(|error| {
+        if is_unique_violation(&error) {
+            ApiError::conflict("conflict: variant code already exists for product")
+        } else {
+            ApiError::internal()
+        }
     })?;
 
     match result {
@@ -446,9 +454,13 @@ async fn product_version_conflict(db: &PgPool, product_id: Uuid) -> Result<ApiEr
     .await
     .map_err(|_| ApiError::internal())?;
     if exists {
-        Ok(ApiError::conflict("conflict: product changed; reload it and retry"))
+        Ok(ApiError::conflict(
+            "conflict: product changed; reload it and retry",
+        ))
     } else {
-        Ok(ApiError::not_found("not found: active product does not exist"))
+        Ok(ApiError::not_found(
+            "not found: active product does not exist",
+        ))
     }
 }
 
@@ -469,9 +481,13 @@ async fn variant_version_conflict(
     .await
     .map_err(|_| ApiError::internal())?;
     if exists {
-        Ok(ApiError::conflict("conflict: variant changed; reload it and retry"))
+        Ok(ApiError::conflict(
+            "conflict: variant changed; reload it and retry",
+        ))
     } else {
-        Ok(ApiError::not_found("not found: active variant does not exist"))
+        Ok(ApiError::not_found(
+            "not found: active variant does not exist",
+        ))
     }
 }
 
