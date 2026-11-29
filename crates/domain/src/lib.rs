@@ -1,2 +1,95 @@
 //! Core entities, value objects and invariants. No infrastructure dependencies.
 #![forbid(unsafe_code)]
+
+use rust_decimal::Decimal;
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+/// ISO 4217 code. Validation is intentionally limited to code shape here;
+/// supported currencies and minor-unit policy live in application settings.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Currency(String);
+
+impl Currency {
+    pub fn new(code: impl Into<String>) -> Result<Self, MoneyError> {
+        let code = code.into().to_ascii_uppercase();
+        if code.len() != 3 || !code.chars().all(|c| c.is_ascii_uppercase()) {
+            return Err(MoneyError::InvalidCurrency);
+        }
+        Ok(Self(code))
+    }
+
+    pub fn code(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Exact decimal money amount with an explicit currency.
+/// Rounding is not implicit: callers must choose and invoke a policy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Money {
+    amount: Decimal,
+    currency: Currency,
+}
+
+impl Money {
+    pub fn new(amount: Decimal, currency: Currency) -> Self {
+        Self { amount, currency }
+    }
+
+    pub fn amount(&self) -> Decimal {
+        self.amount
+    }
+
+    pub fn currency(&self) -> &Currency {
+        &self.currency
+    }
+
+    pub fn checked_add(&self, other: &Self) -> Result<Self, MoneyError> {
+        self.ensure_same_currency(other)?;
+        Ok(Self::new(self.amount + other.amount, self.currency.clone()))
+    }
+
+    pub fn checked_sub(&self, other: &Self) -> Result<Self, MoneyError> {
+        self.ensure_same_currency(other)?;
+        Ok(Self::new(self.amount - other.amount, self.currency.clone()))
+    }
+
+    fn ensure_same_currency(&self, other: &Self) -> Result<(), MoneyError> {
+        if self.currency != other.currency {
+            return Err(MoneyError::CurrencyMismatch);
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum MoneyError {
+    #[error("currency must be a three-letter ISO-style code")]
+    InvalidCurrency,
+    #[error("cannot combine money values in different currencies")]
+    CurrencyMismatch,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn adds_decimal_money_without_float_conversion() {
+        let rub = Currency::new("rub").expect("valid currency code");
+        let a = Money::new(Decimal::new(10075, 3), rub.clone());
+        let b = Money::new(Decimal::new(25, 2), rub);
+        let total = a.checked_add(&b).expect("same currency");
+        assert_eq!(total.amount().to_string(), "10.325");
+    }
+
+    #[test]
+    fn rejects_currency_mismatch() {
+        let rub = Currency::new("RUB").expect("valid currency");
+        let usd = Currency::new("USD").expect("valid currency");
+        let a = Money::new(Decimal::ONE, rub);
+        let b = Money::new(Decimal::ONE, usd);
+        assert_eq!(a.checked_add(&b), Err(MoneyError::CurrencyMismatch));
+    }
+}
