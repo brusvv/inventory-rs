@@ -67,6 +67,16 @@ jobs:
             -d '{"variant_code":"6.5","name":"6,5 mm","diameter_mm":"6.5","thickness_mm":"0.85","shape":"Balanced Flat","material":"PTFE","foam_present":true,"pieces_per_pack":"40"}'
           curl -fsS "http://127.0.0.1:8080/api/v1/products/$product_id/variants" | \
             python3 -c 'import json,sys; rows=json.load(sys.stdin); assert len(rows)==1; assert rows[0]["diameter_mm"].rstrip("0").rstrip(".")=="6.5"; assert rows[0]["foam_present"] is True'
+          duplicate_status=$(curl -sS -o /tmp/duplicate-product.json -w "%{http_code}" \
+            -X POST http://127.0.0.1:8080/api/v1/products \
+            -H 'Content-Type: application/json' \
+            -d '{"name":"Duplicate product","sku":"CI-001"}')
+          test "$duplicate_status" = "409"
+          invalid_variant_status=$(curl -sS -o /tmp/invalid-variant.json -w "%{http_code}" \
+            -X POST "http://127.0.0.1:8080/api/v1/products/$product_id/variants" \
+            -H 'Content-Type: application/json' \
+            -d '{"variant_code":"fractional-pack","name":"Invalid pack","pieces_per_pack":"40.5"}')
+          test "$invalid_variant_status" = "422"
       - name: Stop API
         if: always()
         run: |
