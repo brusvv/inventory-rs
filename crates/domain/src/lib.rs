@@ -171,6 +171,23 @@ mod tests {
     }
 
     #[test]
+    fn rejects_fractional_pack_contents() {
+        let variant = ProductVariant {
+            id: uuid::Uuid::nil(),
+            product_id: uuid::Uuid::nil(),
+            variant_code: "pack".to_owned(),
+            name: "Pack".to_owned(),
+            diameter_mm: None,
+            thickness_mm: None,
+            shape: None,
+            material: None,
+            foam_present: None,
+            pieces_per_pack: Some(Decimal::new(405, 1)),
+        };
+        assert_eq!(variant.validate(), Err(ProductError::InvalidPackSize));
+    }
+
+    #[test]
     fn rejects_currency_mismatch() {
         let rub = Currency::new("RUB").expect("valid currency");
         let usd = Currency::new("USD").expect("valid currency");
