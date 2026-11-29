@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "foundation/**", "feature/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docs-and-layout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check required foundation files
+        run: |
+          test -s README.md
+          test -s docs/ARCHITECTURE.md
+          test -s docs/DATABASE_SCHEMA.md
+          test -s docs/FIFO_SPECIFICATION.md
+          test -s docs/MONEY_SPECIFICATION.md
+          test -s docs/ROADMAP.md
+          test -s docs/DOMAIN_DECISIONS.md
+          test -s .gitignore
+
+# Rust and frontend jobs will be enabled when their manifests are introduced.
