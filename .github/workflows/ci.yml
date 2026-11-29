@@ -1,0 +1,188 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "foundation/**", "feature/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgres://inventory:inventory_ci@localhost:5432/inventory
+      APP_HOST: 127.0.0.1
+      APP_PORT: 8080
+      LOG_LEVEL: info
+      APP_TIMEZONE: UTC
+      BOOTSTRAP_ADMIN_EMAIL: ci-owner@example.test
+      BOOTSTRAP_ADMIN_PASSWORD: ci-test-password-at-least-12-chars
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: inventory
+          POSTGRES_USER: inventory
+          POSTGRES_PASSWORD: inventory_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U inventory -d inventory"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --locked --workspace
+      - name: Start API and apply migrations
+        run: |
+          cargo run -p inventory-api > /tmp/inventory-api.log 2>&1 &
+          echo $! > /tmp/inventory-api.pid
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:8080/ready; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/inventory-api.log
+          exit 1
+      - name: Verify authentication and catalog API against PostgreSQL
+        run: |
+          login_json=$(curl -fsS -X POST http://127.0.0.1:8080/api/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"ci-owner@example.test","password":"ci-test-password-at-least-12-chars"}')
+          access_token=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])' <<< "$login_json")
+          auth_header="Authorization: Bearer $access_token"
+          supplier_json=$(curl -fsS -X POST http://127.0.0.1:8080/api/v1/suppliers \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"name":"CI supplier","external_reference":"SUP-001","notes":"initial"}')
+          supplier_id=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])' <<< "$supplier_json")
+          supplier_version=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' <<< "$supplier_json")
+          test "$supplier_version" = "1"
+          updated_supplier=$(curl -fsS -X PATCH "http://127.0.0.1:8080/api/v1/suppliers/$supplier_id" \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"expected_version":1,"name":"CI supplier updated","external_reference":"SUP-001","notes":"updated"}')
+          test "$(python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' <<< "$updated_supplier")" = "2"
+          stale_supplier_status=$(curl -sS -o /tmp/stale-supplier.json -w "%{http_code}" \
+            -X PATCH "http://127.0.0.1:8080/api/v1/suppliers/$supplier_id" \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"expected_version":1,"name":"stale supplier overwrite"}')
+          test "$stale_supplier_status" = "409"
+          supplier_list=$(curl -fsS http://127.0.0.1:8080/api/v1/suppliers -H "$auth_header")
+          test "$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' <<< "$supplier_list")" = "1"
+          curl -fsS -X POST "http://127.0.0.1:8080/api/v1/suppliers/$supplier_id/archive" \
+            -H 'Content-Type: application/json' -H "$auth_header" -d '{"expected_version":2}' -o /dev/null
+          supplier_list=$(curl -fsS http://127.0.0.1:8080/api/v1/suppliers -H "$auth_header")
+          test "$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' <<< "$supplier_list")" = "0"
+          invalid_login_status=$(curl -sS -o /tmp/invalid-login.json -w "%{http_code}" \
+            -X POST http://127.0.0.1:8080/api/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"ci-owner@example.test","password":"wrong-password"}')
+          test "$invalid_login_status" = "401"
+          product_json=$(curl -fsS -X POST http://127.0.0.1:8080/api/v1/products \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"name":"CI sample product","sku":"CI-001","brand":"CI"}')
+          product_id=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])' <<< "$product_json")
+          curl -fsS -X POST "http://127.0.0.1:8080/api/v1/products/$product_id/variants" \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"variant_code":"6.5","name":"6,5 mm","diameter_mm":"6.5","thickness_mm":"0.85","shape":"Balanced Flat","material":"PTFE","foam_present":true,"pieces_per_pack":"40"}'
+          curl -fsS "http://127.0.0.1:8080/api/v1/products/$product_id/variants" \
+            -H "$auth_header" | \
+            python3 -c 'import json,sys; rows=json.load(sys.stdin); assert len(rows)==1; assert rows[0]["diameter_mm"].rstrip("0").rstrip(".")=="6.5"; assert rows[0]["foam_present"] is True'
+          duplicate_status=$(curl -sS -o /tmp/duplicate-product.json -w "%{http_code}" \
+            -X POST http://127.0.0.1:8080/api/v1/products \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"name":"Duplicate product","sku":"CI-001"}')
+          test "$duplicate_status" = "409"
+          invalid_variant_status=$(curl -sS -o /tmp/invalid-variant.json -w "%{http_code}" \
+            -X POST "http://127.0.0.1:8080/api/v1/products/$product_id/variants" \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"variant_code":"fractional-pack","name":"Invalid pack","pieces_per_pack":"40.5"}')
+          test "$invalid_variant_status" = "422"
+          product_version=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' <<< "$product_json")
+          test "$product_version" = "1"
+          updated_product=$(curl -fsS -X PATCH "http://127.0.0.1:8080/api/v1/products/$product_id" \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"expected_version":1,"name":"CI sample product updated","sku":"CI-001","brand":"CI","description":"updated"}')
+          updated_product_version=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' <<< "$updated_product")
+          test "$updated_product_version" = "2"
+          stale_product_status=$(curl -sS -o /tmp/stale-product.json -w "%{http_code}" \
+            -X PATCH "http://127.0.0.1:8080/api/v1/products/$product_id" \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"expected_version":1,"name":"stale overwrite","sku":"CI-001"}')
+          test "$stale_product_status" = "409"
+          variant_json=$(curl -fsS "http://127.0.0.1:8080/api/v1/products/$product_id/variants" -H "$auth_header")
+          variant_id=$(python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])' <<< "$variant_json")
+          updated_variant=$(curl -fsS -X PATCH "http://127.0.0.1:8080/api/v1/products/$product_id/variants/$variant_id" \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"expected_version":1,"variant_code":"6.5","name":"6,5 mm updated","diameter_mm":"6.5","thickness_mm":"0.85","shape":"Balanced Flat","material":"PTFE","foam_present":true,"pieces_per_pack":"40"}')
+          updated_variant_version=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' <<< "$updated_variant")
+          test "$updated_variant_version" = "2"
+          stale_variant_status=$(curl -sS -o /tmp/stale-variant.json -w "%{http_code}" \
+            -X PATCH "http://127.0.0.1:8080/api/v1/products/$product_id/variants/$variant_id" \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"expected_version":1,"variant_code":"6.5","name":"stale overwrite","pieces_per_pack":"40"}')
+          test "$stale_variant_status" = "409"
+          curl -fsS -X POST "http://127.0.0.1:8080/api/v1/products/$product_id/variants/$variant_id/archive" \
+            -H 'Content-Type: application/json' -H "$auth_header" -d '{"expected_version":2}' -o /dev/null
+          remaining_variants=$(curl -fsS "http://127.0.0.1:8080/api/v1/products/$product_id/variants" -H "$auth_header")
+          test "$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' <<< "$remaining_variants")" = "0"
+          curl -fsS -X POST "http://127.0.0.1:8080/api/v1/products/$product_id/archive" \
+            -H 'Content-Type: application/json' -H "$auth_header" -d '{"expected_version":2}' -o /dev/null
+          active_products=$(curl -fsS http://127.0.0.1:8080/api/v1/products -H "$auth_header")
+          test "$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' <<< "$active_products")" = "0"
+          unauthorized_status=$(curl -sS -o /tmp/unauthorized.json -w "%{http_code}" \
+            http://127.0.0.1:8080/api/v1/products)
+          test "$unauthorized_status" = "401"
+          curl -fsS -X POST http://127.0.0.1:8080/api/v1/auth/logout -H "$auth_header" -o /dev/null
+          revoked_status=$(curl -sS -o /tmp/revoked.json -w "%{http_code}" \
+            http://127.0.0.1:8080/api/v1/products -H "$auth_header")
+          test "$revoked_status" = "401"
+      - name: Stop API
+        if: always()
+        run: |
+          if [ -f /tmp/inventory-api.pid ]; then kill "$(cat /tmp/inventory-api.pid)" || true; fi
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Validate Docker Compose
+        run: cd ../.. && docker compose --env-file .env.example -f deploy/docker-compose.yml config --quiet
+
+  container-images:
+    needs: [rust, web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build -f apps/api/Dockerfile -t inventory-api:ci .
+      - name: Build worker image
+        run: docker build -f apps/worker/Dockerfile -t inventory-worker:ci .
+      - name: Build web image
+        run: docker build -f apps/web/Dockerfile -t inventory-web:ci .

@@ -1,0 +1,75 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: inventory-rs-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: inventory
+      POSTGRES_USER: inventory
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-inventory_dev_only}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - inventory_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inventory -d inventory"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    container_name: inventory-rs-api
+    restart: unless-stopped
+    environment:
+      APP_HOST: 0.0.0.0
+      APP_PORT: 8080
+      DATABASE_URL: postgres://inventory:${POSTGRES_PASSWORD:-inventory_dev_only}@postgres:5432/inventory
+      LOG_LEVEL: info
+      APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Moscow}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  worker:
+    build:
+      context: ..
+      dockerfile: apps/worker/Dockerfile
+    container_name: inventory-rs-worker
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    container_name: inventory-rs-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:80"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: inventory-rs-caddy
+    restart: unless-stopped
+    environment:
+      INVENTORY_DOMAIN: ${INVENTORY_DOMAIN:-:80}
+    ports:
+      - "127.0.0.1:8082:80"
+      - "127.0.0.1:8443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+
+volumes:
+  inventory_postgres:
+  caddy_data:
+  caddy_config:
