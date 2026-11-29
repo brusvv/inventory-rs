@@ -22,7 +22,7 @@ The API applies pending SQLx migrations at startup. The web app is available at:
 - API readiness: http://127.0.0.1:8080/ready
 - Caddy: http://127.0.0.1:8082
 
-The API is currently a development API. Product catalog endpoints do not yet have authentication or authorization. All host-published ports are therefore bound to loopback. Do not expose these ports publicly or deploy this build as an internet-facing application.
+The API currently uses bearer sessions and creates the first owner once when both bootstrap environment variables are configured and the users table is empty. All host-published ports remain bound to loopback. Do not expose this build publicly until authorization policy, rate limiting, HTTPS deployment and security review are complete.
 
 ## Stop
 
@@ -39,6 +39,7 @@ docker compose --env-file .env -f deploy/docker-compose.yml down -v
 ## Environment
 
 - `POSTGRES_PASSWORD`: local database password; change it from the example.
+- `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`: first owner credentials. Change both before first start; the password must contain at least 12 characters.
 - `APP_TIMEZONE`: IANA timezone used by the application, defaults to `Europe/Moscow`.
 - `INVENTORY_DOMAIN`: Caddy hostname. Caddy remains loopback-bound in this development compose file.
 
@@ -48,5 +49,5 @@ docker compose --env-file .env -f deploy/docker-compose.yml down -v
 - SQL migrations run automatically when the API starts.
 - No Google Sheets connection is configured.
 - No source data is imported.
-- No default administrator account is created.
+- The first owner is created only when the bootstrap email and password are configured and the users table is empty. Remove bootstrap credentials from `.env` after the first successful start.
 - Authentication, roles enforcement, audit middleware and production deployment hardening are not implemented yet.
