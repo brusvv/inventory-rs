@@ -71,6 +71,63 @@ pub enum MoneyError {
     CurrencyMismatch,
 }
 
+
+/// Stable product identity. Commercial and stock attributes belong to variants.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Product {
+    pub id: uuid::Uuid,
+    pub sku: Option<String>,
+    pub name: String,
+    pub brand: Option<String>,
+    pub description: Option<String>,
+}
+
+/// A separately stocked/catalogued configuration of a product.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProductVariant {
+    pub id: uuid::Uuid,
+    pub product_id: uuid::Uuid,
+    pub variant_code: String,
+    pub name: String,
+    pub diameter_mm: Option<Decimal>,
+    pub thickness_mm: Option<Decimal>,
+    pub shape: Option<String>,
+    pub material: Option<String>,
+    pub foam_present: Option<bool>,
+    pub pieces_per_pack: Option<Decimal>,
+}
+
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum ProductError {
+    #[error("product name must not be empty")]
+    EmptyProductName,
+    #[error("variant code and name must not be empty")]
+    EmptyVariantIdentity,
+    #[error("pieces per pack must be positive when specified")]
+    InvalidPackSize,
+}
+
+impl Product {
+    pub fn validate(&self) -> Result<(), ProductError> {
+        if self.name.trim().is_empty() {
+            return Err(ProductError::EmptyProductName);
+        }
+        Ok(())
+    }
+}
+
+impl ProductVariant {
+    pub fn validate(&self) -> Result<(), ProductError> {
+        if self.variant_code.trim().is_empty() || self.name.trim().is_empty() {
+            return Err(ProductError::EmptyVariantIdentity);
+        }
+        if self.pieces_per_pack.is_some_and(|value| value <= Decimal::ZERO) {
+            return Err(ProductError::InvalidPackSize);
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 mod tests {
