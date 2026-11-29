@@ -66,6 +66,27 @@ jobs:
             -d '{"email":"ci-owner@example.test","password":"ci-test-password-at-least-12-chars"}')
           access_token=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])' <<< "$login_json")
           auth_header="Authorization: Bearer $access_token"
+          supplier_json=$(curl -fsS -X POST http://127.0.0.1:8080/api/v1/suppliers \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"name":"CI supplier","external_reference":"SUP-001","notes":"initial"}')
+          supplier_id=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])' <<< "$supplier_json")
+          supplier_version=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' <<< "$supplier_json")
+          test "$supplier_version" = "1"
+          updated_supplier=$(curl -fsS -X PATCH "http://127.0.0.1:8080/api/v1/suppliers/$supplier_id" \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"expected_version":1,"name":"CI supplier updated","external_reference":"SUP-001","notes":"updated"}')
+          test "$(python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' <<< "$updated_supplier")" = "2"
+          stale_supplier_status=$(curl -sS -o /tmp/stale-supplier.json -w "%{http_code}" \
+            -X PATCH "http://127.0.0.1:8080/api/v1/suppliers/$supplier_id" \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"expected_version":1,"name":"stale supplier overwrite"}')
+          test "$stale_supplier_status" = "409"
+          supplier_list=$(curl -fsS http://127.0.0.1:8080/api/v1/suppliers -H "$auth_header")
+          test "$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' <<< "$supplier_list")" = "1"
+          curl -fsS -X POST "http://127.0.0.1:8080/api/v1/suppliers/$supplier_id/archive" \
+            -H 'Content-Type: application/json' -H "$auth_header" -d '{"expected_version":2}' -o /dev/null
+          supplier_list=$(curl -fsS http://127.0.0.1:8080/api/v1/suppliers -H "$auth_header")
+          test "$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' <<< "$supplier_list")" = "0"
           invalid_login_status=$(curl -sS -o /tmp/invalid-login.json -w "%{http_code}" \
             -X POST http://127.0.0.1:8080/api/v1/auth/login \
             -H 'Content-Type: application/json' \
