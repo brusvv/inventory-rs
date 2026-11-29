@@ -122,3 +122,14 @@ jobs:
       - name: Validate Docker Compose
         run: cd ../.. && docker compose --env-file .env.example -f deploy/docker-compose.yml config --quiet
 
+  container-images:
+    needs: [rust, web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build -f apps/api/Dockerfile -t inventory-api:ci .
+      - name: Build worker image
+        run: docker build -f apps/worker/Dockerfile -t inventory-worker:ci .
+      - name: Build web image
+        run: docker build -f apps/web/Dockerfile -t inventory-web:ci .
