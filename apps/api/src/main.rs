@@ -1,6 +1,7 @@
 mod auth;
 mod config;
 mod products;
+mod suppliers;
 
 use axum::{
     Router,
@@ -46,6 +47,18 @@ async fn main() -> anyhow::Result<()> {
         .route("/ready", get(readiness))
         .route("/api/v1/auth/login", post(auth::login))
         .route("/api/v1/auth/logout", post(auth::logout))
+        .route(
+            "/api/v1/suppliers",
+            get(suppliers::list_suppliers).post(suppliers::create_supplier),
+        )
+        .route(
+            "/api/v1/suppliers/{supplier_id}",
+            patch(suppliers::update_supplier),
+        )
+        .route(
+            "/api/v1/suppliers/{supplier_id}/archive",
+            post(suppliers::archive_supplier),
+        )
         .route(
             "/api/v1/products",
             get(products::list_products).post(products::create_product),
