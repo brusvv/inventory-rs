@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   rust:
@@ -37,6 +37,8 @@ jobs:
           --health-retries 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -54,6 +56,20 @@ jobs:
           path: Cargo.lock
           if-no-files-found: error
           retention-days: 1
+      - name: Commit generated Cargo.lock to same-repository PR branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          BRANCH_NAME: ${{ github.head_ref }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.lock
+          if git diff --cached --quiet; then
+            echo "Cargo.lock is already up to date"
+            exit 0
+          fi
+          git commit -m "build: commit Cargo.lock"
+          git push origin "HEAD:refs/heads/$BRANCH_NAME"
       - name: Start API and apply migrations
         run: |
           cargo run -p inventory-api > /tmp/inventory-api.log 2>&1 &
