@@ -1,24 +1,36 @@
 # Inventory RS
 
-Independent, self-hosted inventory and finance application built with Rust and PostgreSQL.
+Independent, self-hosted inventory and finance application built with Rust, PostgreSQL and React.
 
-> Status: foundation / architecture phase. No production data has been imported. No migration from Google Sheets is part of this phase.
+> Status: early foundation / catalog MVP. No production data has been imported. No Google Sheets or Apps Script integration is configured.
 
 ## Product direction
 
-Inventory RS replaces the Google Sheets + Apps Script implementation with a standalone application. PostgreSQL is the sole source of truth. The first deployment target is a single VPS using Docker Compose.
+Inventory RS is a standalone replacement for the Google Sheets + Apps Script inventory system. PostgreSQL is the source of truth. The initial deployment target is a single VPS using Docker Compose.
+
+## Current implementation
+
+- Rust workspace with Axum API and separate worker process.
+- PostgreSQL schema and versioned SQLx migrations.
+- Exact-decimal money primitives and a deterministic FIFO allocation primitive.
+- Product catalog API: create/list products and create/list separately stocked variants.
+- Product variant attributes: diameter, thickness, shape, material, foam presence and pieces per pack.
+- React catalog UI.
+- Docker Compose development topology and GitHub Actions CI.
+
+The current catalog API is not yet authenticated. Compose binds published ports to loopback only. Do not expose it publicly.
 
 ## Architecture
 
+The initial topology is a modular monolith, not microservices:
+
 - **Backend:** Rust, Tokio, Axum, SQLx, Serde.
 - **Database:** PostgreSQL.
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, shadcn/ui.
-- **API contract:** OpenAPI.
+- **Frontend:** React, TypeScript, Vite.
 - **Deployment:** Docker Compose, Caddy.
-- **Background work:** a separately deployable Rust worker, initially using PostgreSQL-backed jobs.
-- **Testing:** Rust unit, integration, property-based and database-backed tests; frontend tests; CI.
+- **Background work:** separately deployable Rust worker; job processing is not implemented yet.
 
-The initial topology is a modular monolith, not microservices. Domain and application layers must not depend on HTTP, SQLx or UI details.
+Domain and application layers must not depend on HTTP, SQLx or UI details.
 
 ## Repository layout
 
@@ -41,9 +53,21 @@ crates/
   shared/              cross-cutting primitives only
 migrations/             PostgreSQL migrations
 docs/                   architecture and specifications
-tests/                  fixtures and acceptance suites
 deploy/                 local and VPS deployment
 ```
+
+## Local development
+
+See [Local development](docs/LOCAL_DEVELOPMENT.md).
+
+Quick start:
+
+```bash
+cp .env.example .env
+docker compose --env-file .env -f deploy/docker-compose.yml up --build -d
+```
+
+Open http://127.0.0.1:8081.
 
 ## Core invariants
 
@@ -60,14 +84,20 @@ deploy/                 local and VPS deployment
 11. Historical replay is deterministic and activated atomically only after validation.
 12. Backup is not considered valid until integrity checks and a restore test succeed.
 
-## Development status
-
-See [ROADMAP](docs/ROADMAP.md), [Architecture](docs/ARCHITECTURE.md), [Database Schema](docs/DATABASE_SCHEMA.md), [FIFO Specification](docs/FIFO_SPECIFICATION.md) and [Money Specification](docs/MONEY_SPECIFICATION.md).
-
-## Local development
-
-The exact local bootstrap commands will be documented with the Foundation implementation. Do not point this repository at production data yet.
+These are target invariants; not all are implemented yet.
 
 ## Data migration policy
 
-Migration is intentionally out of scope until the new application and its business rules pass acceptance. The preferred future path is a validated CSV/JSON export into staging tables, followed by dry-run reconciliation and an explicit import. Given the currently small dataset, manual re-entry may be simpler for reference/catalog data, while transactional histories should only be re-entered from verified source records.
+Migration from the old spreadsheet is intentionally out of scope until the new application and its business rules pass acceptance. Given the small dataset, the preferred path is:
+
+- manually recreate product/catalog reference data;
+- enter opening stock with a documented opening valuation;
+- recreate only open supplies/orders that still matter operationally;
+- import historical transactions only when required for cost basis or financial reporting;
+- use a validated CSV/JSON staging import, dry-run reconciliation and explicit commit for any bulk transfer.
+
+No live import is implemented.
+
+## Roadmap
+
+See [ROADMAP](docs/ROADMAP.md), [Architecture](docs/ARCHITECTURE.md), [Database Schema](docs/DATABASE_SCHEMA.md), [FIFO Specification](docs/FIFO_SPECIFICATION.md), [Money Specification](docs/MONEY_SPECIFICATION.md), and [Domain Decisions](docs/DOMAIN_DECISIONS.md).
