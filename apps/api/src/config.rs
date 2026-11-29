@@ -18,8 +18,8 @@ impl Config {
 
         let database_url =
             env::var("DATABASE_URL").map_err(|_| ConfigError::MissingDatabaseUrl)?;
-        if !database_url.starts_with("postgres://")
-            && !database_url.starts_with("postgresql://")
+        if !(database_url.starts_with("postgres://")
+            || database_url.starts_with("postgresql://"))
         {
             return Err(ConfigError::InvalidDatabaseUrl);
         }
