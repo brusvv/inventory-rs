@@ -10,6 +10,7 @@ rust_decimal.workspace = true
 uuid.workspace = true
 anyhow.workspace = true
 argon2.workspace = true
+chrono.workspace = true
 hex.workspace = true
 rand.workspace = true
 sha2.workspace = true
