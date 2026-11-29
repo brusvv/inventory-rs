@@ -1,3 +1,4 @@
+use crate::products::ApiError;
 use axum::{
     Json,
     extract::{Path, State},
@@ -7,56 +8,6 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, PgPool};
 use uuid::Uuid;
-
-#[derive(Debug, Serialize)]
-pub(crate) struct ApiError {
-    error: String,
-}
-
-impl ApiError {
-    fn validation(message: impl Into<String>) -> Self {
-        Self {
-            error: message.into(),
-        }
-    }
-    fn not_found() -> Self {
-        Self {
-            error: "not found: active supplier does not exist".to_owned(),
-        }
-    }
-    fn conflict(message: impl Into<String>) -> Self {
-        Self {
-            error: message.into(),
-        }
-    }
-    fn internal() -> Self {
-        Self {
-            error: "internal server error".to_owned(),
-        }
-    }
-    fn unauthorized() -> Self {
-        Self {
-            error: "unauthorized: invalid credentials or session".to_owned(),
-        }
-    }
-}
-
-impl IntoResponse for ApiError {
-    fn into_response(self) -> Response {
-        let status = if self.error == "internal server error" {
-            StatusCode::INTERNAL_SERVER_ERROR
-        } else if self.error.starts_with("unauthorized:") {
-            StatusCode::UNAUTHORIZED
-        } else if self.error.starts_with("not found:") {
-            StatusCode::NOT_FOUND
-        } else if self.error.starts_with("conflict:") {
-            StatusCode::CONFLICT
-        } else {
-            StatusCode::UNPROCESSABLE_ENTITY
-        };
-        (status, Json(self)).into_response()
-    }
-}
 
 #[derive(Debug, Deserialize)]
 pub struct CreateSupplierRequest {
@@ -92,9 +43,7 @@ pub async fn list_suppliers(
     State(db): State<PgPool>,
     headers: HeaderMap,
 ) -> Result<Json<Vec<SupplierResponse>>, ApiError> {
-    let _actor_id = crate::auth::require_user(&db, &headers)
-        .await
-        .map_err(|_| ApiError::unauthorized())?;
+    let _actor_id = crate::auth::require_user(&db, &headers).await?;
     let rows = sqlx::query_as::<_, SupplierResponse>(
         "SELECT id, name, external_reference, notes, status, version
          FROM suppliers WHERE status = 'active' ORDER BY name, id",
@@ -110,11 +59,10 @@ pub async fn create_supplier(
     headers: HeaderMap,
     Json(input): Json<CreateSupplierRequest>,
 ) -> Result<(StatusCode, Json<SupplierResponse>), ApiError> {
-    let _actor_id = crate::auth::require_user(&db, &headers).await
-        .map_err(|_| ApiError::validation("unauthorized: invalid credentials or session"))?;
+    let _actor_id = crate::auth::require_user(&db, &headers).await?;
     let name = input.name.trim().to_owned();
     if name.is_empty() {
-        return Err(ApiError::validation("supplier name must not be empty"));
+        return Err(ApiError::bad_request("supplier name must not be empty"));
     }
     let row = sqlx::query_as::<_, SupplierResponse>(
         "INSERT INTO suppliers (name, external_reference, notes)
@@ -136,14 +84,13 @@ pub async fn update_supplier(
     Path(supplier_id): Path<Uuid>,
     Json(input): Json<UpdateSupplierRequest>,
 ) -> Result<Json<SupplierResponse>, ApiError> {
-    let _actor_id = crate::auth::require_user(&db, &headers).await
-        .map_err(|_| ApiError::validation("unauthorized: invalid credentials or session"))?;
+    let _actor_id = crate::auth::require_user(&db, &headers).await?;
     if input.expected_version < 1 {
-        return Err(ApiError::validation("expected_version must be positive"));
+        return Err(ApiError::bad_request("expected_version must be positive"));
     }
     let name = input.name.trim().to_owned();
     if name.is_empty() {
-        return Err(ApiError::validation("supplier name must not be empty"));
+        return Err(ApiError::bad_request("supplier name must not be empty"));
     }
     let row = sqlx::query_as::<_, SupplierResponse>(
         "UPDATE suppliers
@@ -176,7 +123,7 @@ pub async fn update_supplier(
                     "conflict: supplier changed; reload it and retry",
                 ))
             } else {
-                Err(ApiError::not_found())
+                Err(ApiError::not_found("not found: active supplier does not exist"))
             }
         }
     }
@@ -188,10 +135,9 @@ pub async fn archive_supplier(
     Path(supplier_id): Path<Uuid>,
     Json(input): Json<ArchiveSupplierRequest>,
 ) -> Result<StatusCode, ApiError> {
-    let _actor_id = crate::auth::require_user(&db, &headers).await
-        .map_err(|_| ApiError::validation("unauthorized: invalid credentials or session"))?;
+    let _actor_id = crate::auth::require_user(&db, &headers).await?;
     if input.expected_version < 1 {
-        return Err(ApiError::validation("expected_version must be positive"));
+        return Err(ApiError::bad_request("expected_version must be positive"));
     }
     let result = sqlx::query(
         "UPDATE suppliers SET status = 'archived', version = version + 1, updated_at = now()
@@ -215,7 +161,7 @@ pub async fn archive_supplier(
                 "conflict: supplier changed; reload it and retry",
             ));
         }
-        return Err(ApiError::not_found());
+        return Err(ApiError::not_found("not found: active supplier does not exist"));
     }
     Ok(StatusCode::NO_CONTENT)
 }
