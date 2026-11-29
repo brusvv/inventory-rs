@@ -48,6 +48,44 @@ Authorization: Bearer <access_token>
 
 Sessions expire after 30 days. The database stores only a SHA-256 hash of the token. Passwords are hashed with Argon2. The current browser UI keeps the token in memory and requires a new login after refresh.
 
+## Suppliers
+
+### List suppliers
+
+`GET /api/v1/suppliers`
+
+Requires authentication. Returns active suppliers ordered by name.
+
+### Create supplier
+
+`POST /api/v1/suppliers`
+
+Requires authentication.
+
+```json
+{
+  "name": "Supplier name",
+  "external_reference": "SUP-001",
+  "notes": "Optional notes"
+}
+```
+
+The name is required and cannot be blank. Blank optional fields are stored as NULL. The response starts at `version: 1`.
+
+### Update supplier
+
+`PATCH /api/v1/suppliers/{supplier_id}`
+
+This is a full replacement of editable supplier fields. Include `expected_version`; successful updates increment the version. Stale updates return `409`.
+
+### Archive supplier
+
+`POST /api/v1/suppliers/{supplier_id}/archive`
+
+Request: `{"expected_version": 1}`.
+
+Archiving is soft. Existing supply references are retained; archived suppliers are excluded from the active supplier list.
+
 ## Products
 
 ### List products
