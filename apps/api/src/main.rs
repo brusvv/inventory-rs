@@ -4,7 +4,7 @@ mod products;
 
 use axum::{
     Router,
-    routing::{get, post},
+    routing::{get, patch, post},
 };
 use sqlx::postgres::PgPoolOptions;
 use std::time::Duration;
@@ -53,6 +53,22 @@ async fn main() -> anyhow::Result<()> {
         .route(
             "/api/v1/products/{product_id}/variants",
             get(products::list_variants).post(products::create_variant),
+        )
+        .route(
+            "/api/v1/products/{product_id}",
+            patch(products::update_product),
+        )
+        .route(
+            "/api/v1/products/{product_id}/archive",
+            post(products::archive_product),
+        )
+        .route(
+            "/api/v1/products/{product_id}/variants/{variant_id}",
+            patch(products::update_variant),
+        )
+        .route(
+            "/api/v1/products/{product_id}/variants/{variant_id}/archive",
+            post(products::archive_variant),
         )
         .with_state(db);
 
