@@ -15,7 +15,8 @@ Inventory RS is a standalone replacement for the Google Sheets + Apps Script inv
 - Exact-decimal money primitives and a deterministic FIFO allocation primitive.
 - Product catalog API: create/list products and create/list separately stocked variants.
 - Product variant attributes: diameter, thickness, shape, material, foam presence and pieces per pack.
-- React catalog UI.
+- Argon2 password hashing, one-time owner bootstrap and revocable bearer sessions.
+- React login screen and catalog UI; access tokens are kept in memory only.
 - Docker Compose development topology and GitHub Actions CI.
 
 The catalog API uses bearer sessions and a one-time first-owner bootstrap. Compose still binds all published ports to loopback. Do not expose it publicly until authorization, rate limiting and production security hardening are complete.
