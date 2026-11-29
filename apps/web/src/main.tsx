@@ -7,6 +7,10 @@ type Product = {
   description: string | null; status: string; version: number;
 };
 type User = { id: string; email: string; display_name: string };
+type Supplier = {
+  id: string; name: string; external_reference: string | null;
+  notes: string | null; status: string; version: number;
+};
 type Variant = {
   id: string; product_id: string; variant_code: string; name: string;
   diameter_mm: string | null; thickness_mm: string | null; shape: string | null;
@@ -39,6 +43,9 @@ function App() {
   const [user, setUser] = useState<User | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [variants, setVariants] = useState<Variant[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [showSupplierForm, setShowSupplierForm] = useState(false);
+  const [editingSupplierId, setEditingSupplierId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -63,6 +70,15 @@ function App() {
     }
   }
 
+  async function loadSuppliers() {
+    if (!token) return;
+    try {
+      setSuppliers(await api<Supplier[]>('/api/v1/suppliers', undefined, token));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось загрузить поставщиков');
+    }
+  }
+
   async function loadVariants(productId: string) {
     if (!token) return;
     try {
@@ -72,7 +88,7 @@ function App() {
     }
   }
 
-  useEffect(() => { if (token) void loadProducts(); }, [token]);
+  useEffect(() => { if (token) { void loadProducts(); void loadSuppliers(); } }, [token]);
   useEffect(() => {
     if (selected && token) void loadVariants(selected);
     else setVariants([]);
@@ -121,6 +137,62 @@ function App() {
     setShowProductForm(false);
     setShowVariantForm(false);
     setError('');
+  }
+
+  async function submitSupplier(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const editing = suppliers.find((item) => item.id === editingSupplierId);
+    setSaving(true);
+    setError('');
+    try {
+      const payload = {
+        name: String(form.get('name') ?? ''),
+        external_reference: String(form.get('external_reference') ?? ''),
+        notes: String(form.get('notes') ?? ''),
+      };
+      if (editing) {
+        const updated = await api<Supplier>('/api/v1/suppliers/' + editing.id, {
+          method: 'PATCH',
+          body: JSON.stringify({ ...payload, expected_version: editing.version }),
+        }, token);
+        setSuppliers((items) => items.map((item) => item.id === updated.id ? updated : item).sort((a, b) => a.name.localeCompare(b.name)));
+      } else {
+        const created = await api<Supplier>('/api/v1/suppliers', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }, token);
+        setSuppliers((items) => [...items, created].sort((a, b) => a.name.localeCompare(b.name)));
+      }
+      setEditingSupplierId(null);
+      setShowSupplierForm(false);
+      formElement.reset();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось сохранить поставщика');
+      if (e instanceof Error && e.message.includes('409')) await loadSuppliers();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function archiveSupplier(supplier: Supplier) {
+    if (!window.confirm('Архивировать поставщика? История его поставок сохранится.')) return;
+    setSaving(true);
+    setError('');
+    try {
+      await api<void>('/api/v1/suppliers/' + supplier.id + '/archive', {
+        method: 'POST',
+        body: JSON.stringify({ expected_version: supplier.version }),
+      }, token);
+      setSuppliers((items) => items.filter((item) => item.id !== supplier.id));
+      if (editingSupplierId === supplier.id) setEditingSupplierId(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось архивировать поставщика');
+      if (e instanceof Error && e.message.includes('409')) await loadSuppliers();
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function submitProduct(event: FormEvent<HTMLFormElement>) {
@@ -316,6 +388,23 @@ function App() {
       <section className="page-heading">
         <div><p className="eyebrow">УПРАВЛЕНИЕ ДАННЫМИ</p><h1>Каталог товаров</h1><p className="subheading">Товары и отдельно учитываемые варианты. Данные хранятся в PostgreSQL.</p></div>
         <button className="primary" onClick={() => setShowProductForm((v) => !v)}>＋ Новый товар</button>
+      </section>
+
+      <section className="form-panel supplier-panel">
+        <div className="panel-heading">
+          <div><p className="eyebrow">ЗАКУПКИ</p><h2>Поставщики <span className="count">{suppliers.length}</span></h2></div>
+          <button className="secondary" onClick={() => { setEditingSupplierId(null); setShowSupplierForm((value) => !value); }}>＋ Добавить</button>
+        </div>
+        {showSupplierForm && <form onSubmit={submitSupplier} className="form-grid">
+          <label>Название *<input name="name" required maxLength={180} defaultValue={suppliers.find((item) => item.id === editingSupplierId)?.name ?? ''} /></label>
+          <label>Внешний номер / код<input name="external_reference" maxLength={120} defaultValue={suppliers.find((item) => item.id === editingSupplierId)?.external_reference ?? ''} /></label>
+          <label className="wide">Заметки<textarea name="notes" rows={2} defaultValue={suppliers.find((item) => item.id === editingSupplierId)?.notes ?? ''} /></label>
+          <div className="form-actions"><button type="button" className="secondary" onClick={() => { setShowSupplierForm(false); setEditingSupplierId(null); }}>Отмена</button><button className="primary" disabled={saving}>{saving ? 'Сохранение…' : editingSupplierId ? 'Сохранить' : 'Создать поставщика'}</button></div>
+        </form>}
+        {suppliers.length === 0 ? <p className="muted">Поставщиков пока нет.</p> : <div className="supplier-list">{suppliers.map((supplier) => <div className="supplier-row" key={supplier.id}>
+          <div><b>{supplier.name}</b><small>{supplier.external_reference || supplier.notes || 'Без дополнительных данных'}</small></div>
+          <div className="supplier-actions"><button className="text-button" onClick={() => { setEditingSupplierId(supplier.id); setShowSupplierForm(true); }}>Изменить</button><button className="text-button danger" disabled={saving} onClick={() => void archiveSupplier(supplier)}>В архив</button></div>
+        </div>)}</div>}
       </section>
 
       {showProductForm && <section className="form-panel">
