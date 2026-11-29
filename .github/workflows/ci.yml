@@ -47,6 +47,13 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
         run: cargo test --workspace
+      - name: Upload resolved Cargo.lock
+        uses: actions/upload-artifact@v4
+        with:
+          name: cargo-lockfile
+          path: Cargo.lock
+          if-no-files-found: error
+          retention-days: 1
       - name: Start API and apply migrations
         run: |
           cargo run -p inventory-api > /tmp/inventory-api.log 2>&1 &
