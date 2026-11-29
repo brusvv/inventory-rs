@@ -58,8 +58,8 @@ services:
     environment:
       INVENTORY_DOMAIN: ${INVENTORY_DOMAIN:-localhost}
     ports:
-      - "80:80"
-      - "443:443"
+      - "127.0.0.1:8082:80"
+      - "127.0.0.1:8443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
