@@ -4,7 +4,7 @@ COPY Cargo.toml Cargo.toml
 COPY apps apps
 COPY crates crates
 COPY migrations migrations
-RUN cargo build --release -p inventory-api
+RUN cargo build --locked --release -p inventory-api
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
