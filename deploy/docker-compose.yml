@@ -28,6 +28,7 @@ services:
       APP_PORT: 8080
       DATABASE_URL: postgres://inventory:${POSTGRES_PASSWORD:-inventory_dev_only}@postgres:5432/inventory
       LOG_LEVEL: info
+      APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Moscow}
     depends_on:
       postgres:
         condition: service_healthy
@@ -50,5 +51,23 @@ services:
     ports:
       - "127.0.0.1:8081:80"
 
+  caddy:
+    image: caddy:2-alpine
+    container_name: inventory-rs-caddy
+    restart: unless-stopped
+    environment:
+      INVENTORY_DOMAIN: ${INVENTORY_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+
 volumes:
   inventory_postgres:
+  caddy_data:
+  caddy_config:
