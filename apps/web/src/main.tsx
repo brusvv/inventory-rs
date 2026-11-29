@@ -75,6 +75,51 @@ function App() {
     else setVariants([]);
   }, [selected, token]);
 
+  async function submitLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    setSaving(true);
+    setError('');
+    try {
+      const result = await api<{ access_token: string; user: User }>('/api/v1/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: String(form.get('email') ?? ''),
+          password: String(form.get('password') ?? ''),
+        }),
+      });
+      setToken(result.access_token);
+      setUser(result.user);
+      formElement.reset();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось войти');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function logout() {
+    if (token) {
+      try {
+        await fetch('/api/v1/auth/logout', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + token },
+        });
+      } catch {
+        // Always clear the in-memory token, even if the API is unavailable.
+      }
+    }
+    setToken(null);
+    setUser(null);
+    setProducts([]);
+    setVariants([]);
+    setSelected(null);
+    setShowProductForm(false);
+    setShowVariantForm(false);
+    setError('');
+  }
+
   async function submitProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formElement = event.currentTarget;
@@ -90,7 +135,7 @@ function App() {
           brand: String(form.get('brand') ?? ''),
           description: String(form.get('description') ?? ''),
         }),
-      });
+      }, token);
       setProducts((items) => [...items, created].sort((a, b) => a.name.localeCompare(b.name)));
       setSelected(created.id);
       setShowProductForm(false);
@@ -127,7 +172,7 @@ function App() {
           foam_present: foam === '' ? null : foam === 'true',
           pieces_per_pack: decimal('pieces_per_pack'),
         }),
-      });
+      }, token);
       setVariants((items) => [...items, created].sort((a, b) => a.name.localeCompare(b.name)));
       setShowVariantForm(false);
       formElement.reset();
