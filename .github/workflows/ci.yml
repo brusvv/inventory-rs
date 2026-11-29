@@ -91,6 +91,38 @@ jobs:
             -H 'Content-Type: application/json' -H "$auth_header" \
             -d '{"variant_code":"fractional-pack","name":"Invalid pack","pieces_per_pack":"40.5"}')
           test "$invalid_variant_status" = "422"
+          product_version=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' <<< "$product_json")
+          test "$product_version" = "1"
+          updated_product=$(curl -fsS -X PATCH "http://127.0.0.1:8080/api/v1/products/$product_id" \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"expected_version":1,"name":"CI sample product updated","sku":"CI-001","brand":"CI","description":"updated"}')
+          updated_product_version=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' <<< "$updated_product")
+          test "$updated_product_version" = "2"
+          stale_product_status=$(curl -sS -o /tmp/stale-product.json -w "%{http_code}" \
+            -X PATCH "http://127.0.0.1:8080/api/v1/products/$product_id" \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"expected_version":1,"name":"stale overwrite","sku":"CI-001"}')
+          test "$stale_product_status" = "409"
+          variant_json=$(curl -fsS "http://127.0.0.1:8080/api/v1/products/$product_id/variants" -H "$auth_header")
+          variant_id=$(python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])' <<< "$variant_json")
+          updated_variant=$(curl -fsS -X PATCH "http://127.0.0.1:8080/api/v1/products/$product_id/variants/$variant_id" \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"expected_version":1,"variant_code":"6.5","name":"6,5 mm updated","diameter_mm":"6.5","thickness_mm":"0.85","shape":"Balanced Flat","material":"PTFE","foam_present":true,"pieces_per_pack":"40"}')
+          updated_variant_version=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])' <<< "$updated_variant")
+          test "$updated_variant_version" = "2"
+          stale_variant_status=$(curl -sS -o /tmp/stale-variant.json -w "%{http_code}" \
+            -X PATCH "http://127.0.0.1:8080/api/v1/products/$product_id/variants/$variant_id" \
+            -H 'Content-Type: application/json' -H "$auth_header" \
+            -d '{"expected_version":1,"variant_code":"6.5","name":"stale overwrite","pieces_per_pack":"40"}')
+          test "$stale_variant_status" = "409"
+          curl -fsS -X POST "http://127.0.0.1:8080/api/v1/products/$product_id/variants/$variant_id/archive" \
+            -H 'Content-Type: application/json' -H "$auth_header" -d '{"expected_version":2}' -o /dev/null
+          remaining_variants=$(curl -fsS "http://127.0.0.1:8080/api/v1/products/$product_id/variants" -H "$auth_header")
+          test "$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' <<< "$remaining_variants")" = "0"
+          curl -fsS -X POST "http://127.0.0.1:8080/api/v1/products/$product_id/archive" \
+            -H 'Content-Type: application/json' -H "$auth_header" -d '{"expected_version":2}' -o /dev/null
+          active_products=$(curl -fsS http://127.0.0.1:8080/api/v1/products -H "$auth_header")
+          test "$(python3 -c 'import json,sys; print(len(json.load(sys.stdin)))' <<< "$active_products")" = "0"
           unauthorized_status=$(curl -sS -o /tmp/unauthorized.json -w "%{http_code}" \
             http://127.0.0.1:8080/api/v1/products)
           test "$unauthorized_status" = "401"
