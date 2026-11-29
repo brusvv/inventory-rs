@@ -24,7 +24,7 @@ Status: foundation and first catalog vertical slice. No production or data-impor
 - [x] Docker Compose local development topology.
 - [x] Formatting, linting and unit tests in GitHub Actions.
 - [x] Configuration validation and structured logging.
-- [ ] PostgreSQL-backed migration and HTTP smoke test in CI — newly added, awaiting first green run.
+- [x] PostgreSQL-backed migration and HTTP smoke test in CI — migrations and catalog create/list/validation scenarios passed.
 - [ ] OpenAPI generation and versioning.
 - [ ] Authentication and first-owner bootstrap.
 
