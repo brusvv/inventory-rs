@@ -38,7 +38,7 @@ impl ApiError {
     }
     pub(crate) fn unauthorized() -> Self {
         Self {
-            error: "unauthorized: valid bearer token required".to_owned(),
+            error: "unauthorized: invalid credentials or session".to_owned(),
         }
     }
 }
