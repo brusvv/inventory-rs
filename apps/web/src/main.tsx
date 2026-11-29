@@ -6,6 +6,7 @@ type Product = {
   id: string; sku: string | null; name: string; brand: string | null;
   description: string | null; status: string;
 };
+type User = { id: string; email: string; display_name: string };
 type Variant = {
   id: string; product_id: string; variant_code: string; name: string;
   diameter_mm: string | null; thickness_mm: string | null; shape: string | null;
@@ -13,10 +14,10 @@ type Variant = {
   pieces_per_pack: string | null; status: string;
 };
 
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
+async function api<T>(path: string, init?: RequestInit, token?: string | null): Promise<T> {
   const response = await fetch(path, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...init?.headers },
   });
   if (!response.ok) {
     const payload = await response.json().catch(() => null) as { error?: string } | null;
@@ -33,6 +34,8 @@ function formatDecimal(value: string | null): string {
 }
 
 function App() {
+  const [token, setToken] = useState<string | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -43,10 +46,11 @@ function App() {
   const [saving, setSaving] = useState(false);
 
   async function loadProducts() {
+    if (!token) { setLoading(false); return; }
     setLoading(true);
     setError('');
     try {
-      const result = await api<Product[]>('/api/v1/products');
+      const result = await api<Product[]>('/api/v1/products', undefined, token);
       setProducts(result);
       setSelected((current) => current && result.some((p) => p.id === current) ? current : result[0]?.id ?? null);
     } catch (e) {
@@ -57,18 +61,19 @@ function App() {
   }
 
   async function loadVariants(productId: string) {
+    if (!token) return;
     try {
-      setVariants(await api<Variant[]>('/api/v1/products/' + productId + '/variants'));
+      setVariants(await api<Variant[]>('/api/v1/products/' + productId + '/variants', undefined, token));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Не удалось загрузить варианты');
     }
   }
 
-  useEffect(() => { void loadProducts(); }, []);
+  useEffect(() => { if (token) void loadProducts(); }, [token]);
   useEffect(() => {
-    if (selected) void loadVariants(selected);
+    if (selected && token) void loadVariants(selected);
     else setVariants([]);
-  }, [selected]);
+  }, [selected, token]);
 
   async function submitProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
