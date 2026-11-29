@@ -28,7 +28,7 @@ Opaque token hash, user_id, created_at, expires_at, revoked_at, last_seen_at, us
 `id, sku, name, brand, description, status, created_at, updated_at, version`
 
 ### product_variants
-`id, product_id, variant_code, name, attributes_json, unit_of_measure, quantity_scale, pieces_per_pack, status`
+`id, product_id, variant_code, name, diameter_mm, thickness_mm, shape, material, foam_present, attributes_json, unit_of_measure, quantity_scale, pieces_per_pack, status`
 
 Unique constraints: SKU where non-null; (product_id, variant_code). Variant identity must not depend on display name alone.
 
