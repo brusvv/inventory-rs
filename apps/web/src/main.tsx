@@ -395,7 +395,7 @@ function App() {
           <div><p className="eyebrow">ЗАКУПКИ</p><h2>Поставщики <span className="count">{suppliers.length}</span></h2></div>
           <button className="secondary" onClick={() => { setEditingSupplierId(null); setShowSupplierForm((value) => !value); }}>＋ Добавить</button>
         </div>
-        {showSupplierForm && <form onSubmit={submitSupplier} className="form-grid">
+        {showSupplierForm && <form key={editingSupplierId ?? "new"} onSubmit={submitSupplier} className="form-grid">
           <label>Название *<input name="name" required maxLength={180} defaultValue={suppliers.find((item) => item.id === editingSupplierId)?.name ?? ''} /></label>
           <label>Внешний номер / код<input name="external_reference" maxLength={120} defaultValue={suppliers.find((item) => item.id === editingSupplierId)?.external_reference ?? ''} /></label>
           <label className="wide">Заметки<textarea name="notes" rows={2} defaultValue={suppliers.find((item) => item.id === editingSupplierId)?.notes ?? ''} /></label>
