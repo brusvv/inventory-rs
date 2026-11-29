@@ -17,7 +17,9 @@ pub(crate) struct ApiError {
 
 impl ApiError {
     pub(crate) fn bad_request(message: impl Into<String>) -> Self {
-        Self { error: message.into() }
+        Self {
+            error: message.into(),
+        }
     }
     pub(crate) fn not_found(message: impl Into<String>) -> Self {
         Self { error: message.into() }
@@ -26,10 +28,14 @@ impl ApiError {
         Self { error: message.into() }
     }
     pub(crate) fn internal() -> Self {
-        Self { error: "internal server error".to_owned() }
+        Self {
+            error: "internal server error".to_owned(),
+        }
     }
     pub(crate) fn unauthorized() -> Self {
-        Self { error: "unauthorized: invalid credentials or session".to_owned() }
+        Self {
+            error: "unauthorized: invalid credentials or session".to_owned(),
+        }
     }
 }
 
@@ -164,7 +170,9 @@ pub async fn create_product(
         brand: normalize_optional(input.brand),
         description: normalize_optional(input.description),
     };
-    product.validate().map_err(|error| ApiError::bad_request(error.to_string()))?;
+    product
+        .validate()
+        .map_err(|error| ApiError::bad_request(error.to_string()))?;
 
     let result = sqlx::query_as::<_, ProductResponse>(
         "INSERT INTO products (id, sku, name, brand, description)
@@ -181,7 +189,9 @@ pub async fn create_product(
 
     match result {
         Ok(created) => Ok((StatusCode::CREATED, Json(created))),
-        Err(error) if is_unique_violation(&error) => Err(ApiError::conflict("conflict: SKU already exists")),
+        Err(error) if is_unique_violation(&error) => {
+            Err(ApiError::conflict("conflict: SKU already exists"))
+        }
         Err(_) => Err(ApiError::internal()),
     }
 }
@@ -220,10 +230,12 @@ pub async fn update_product(
     .bind(input.expected_version)
     .fetch_optional(&db)
     .await
-    .map_err(|error| if is_unique_violation(&error) {
-        ApiError::conflict("conflict: SKU already exists")
-    } else {
-        ApiError::internal()
+    .map_err(|error| {
+        if is_unique_violation(&error) {
+            ApiError::conflict("conflict: SKU already exists")
+        } else {
+            ApiError::internal()
+        }
     })?;
 
     match result {
