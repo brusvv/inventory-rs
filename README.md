@@ -58,7 +58,7 @@ deploy/                 local and VPS deployment
 
 ## Local development
 
-See [Local development](docs/LOCAL_DEVELOPMENT.md).
+See [Local development](docs/LOCAL_DEVELOPMENT.md) and the [initial API contract](docs/API.md).
 
 Quick start:
 
