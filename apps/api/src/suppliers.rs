@@ -3,7 +3,6 @@ use axum::{
     Json,
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
-    response::{IntoResponse, Response},
 };
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, PgPool};
@@ -123,7 +122,9 @@ pub async fn update_supplier(
                     "conflict: supplier changed; reload it and retry",
                 ))
             } else {
-                Err(ApiError::not_found("not found: active supplier does not exist"))
+                Err(ApiError::not_found(
+                    "not found: active supplier does not exist",
+                ))
             }
         }
     }
@@ -161,7 +162,9 @@ pub async fn archive_supplier(
                 "conflict: supplier changed; reload it and retry",
             ));
         }
-        return Err(ApiError::not_found("not found: active supplier does not exist"));
+        return Err(ApiError::not_found(
+            "not found: active supplier does not exist",
+        ));
     }
     Ok(StatusCode::NO_CONTENT)
 }
