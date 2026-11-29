@@ -50,4 +50,8 @@ docker compose --env-file .env -f deploy/docker-compose.yml down -v
 - No Google Sheets connection is configured.
 - No source data is imported.
 - The first owner is created only when the bootstrap email and password are configured and the users table is empty. Remove bootstrap credentials from `.env` after the first successful start.
+- Passwords are hashed with Argon2. Session tokens are random bearer secrets; only SHA-256 token hashes are stored in PostgreSQL.
+- Sessions expire after 30 days and can be revoked by logging out.
+- The browser keeps the bearer token in memory only; refreshing the page requires signing in again.
+- Role records exist, but role-based permission enforcement, user management and login rate limiting are not implemented yet.
 - Authentication, roles enforcement, audit middleware and production deployment hardening are not implemented yet.
