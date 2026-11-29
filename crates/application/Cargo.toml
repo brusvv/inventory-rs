@@ -5,5 +5,3 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-inventory-domain = { path = "../domain" }
-thiserror.workspace = true
