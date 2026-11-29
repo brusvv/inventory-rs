@@ -150,6 +150,23 @@ mod tests {
     }
 
     #[test]
+    fn rejects_non_positive_variant_dimensions() {
+        let variant = ProductVariant {
+            id: uuid::Uuid::nil(),
+            product_id: uuid::Uuid::nil(),
+            variant_code: "6.5".to_owned(),
+            name: "6,5 мм".to_owned(),
+            diameter_mm: Some(Decimal::ZERO),
+            thickness_mm: None,
+            shape: None,
+            material: None,
+            foam_present: None,
+            pieces_per_pack: Some(Decimal::from(40)),
+        };
+        assert_eq!(variant.validate(), Err(ProductError::InvalidDimension));
+    }
+
+    #[test]
     fn rejects_currency_mismatch() {
         let rub = Currency::new("RUB").expect("valid currency");
         let usd = Currency::new("USD").expect("valid currency");
