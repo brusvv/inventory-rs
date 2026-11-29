@@ -119,4 +119,6 @@ jobs:
         run: npm ci
       - name: Build
         run: npm run build
+      - name: Validate Docker Compose
+        run: cd ../.. && docker compose --env-file .env.example -f deploy/docker-compose.yml config --quiet
 
