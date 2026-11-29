@@ -11,14 +11,6 @@ pub enum CommissionPayer {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RoundingMode {
-    /// Explicit half-up policy. Do not select for production until approved.
-    HalfUp,
-    /// Explicit banker's rounding. Do not select for production until approved.
-    Bankers,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SaleAmounts {
     pub buyer_payable: Decimal,
     pub seller_revenue: Decimal,
@@ -30,13 +22,12 @@ pub struct SaleAmounts {
 pub enum MoneyEngineError {
     #[error("commission rate must be between 0 and 1")]
     InvalidCommissionRate,
-    #[error("discount and COGS cannot be negative")]
+    #[error("goods amount, discount and COGS must be non-negative")]
     NegativeInput,
 }
 
 /// Computes sale proceeds without implicit rounding.
-/// All inputs are exact decimals. Rounding must be applied at a separately
-/// approved posting boundary.
+/// Inputs are exact decimals; rounding must be applied at an approved posting boundary.
 pub fn calculate_sale(
     goods_amount: Decimal,
     commission_rate: Decimal,
@@ -47,7 +38,7 @@ pub fn calculate_sale(
     if commission_rate < Decimal::ZERO || commission_rate > Decimal::ONE {
         return Err(MoneyEngineError::InvalidCommissionRate);
     }
-    if discount < Decimal::ZERO || cogs < Decimal::ZERO {
+    if goods_amount < Decimal::ZERO || discount < Decimal::ZERO || cogs < Decimal::ZERO {
         return Err(MoneyEngineError::NegativeInput);
     }
 
@@ -84,7 +75,8 @@ mod tests {
             Decimal::ZERO,
             Decimal::from(105),
             CommissionPayer::Buyer,
-        ).expect("valid inputs");
+        )
+        .expect("valid inputs");
         assert_eq!(result.buyer_payable, Decimal::from(330));
         assert_eq!(result.seller_revenue, Decimal::from(300));
         assert_eq!(result.seller_profit, Decimal::from(195));
@@ -98,7 +90,8 @@ mod tests {
             Decimal::ZERO,
             Decimal::from(105),
             CommissionPayer::Seller,
-        ).expect("valid inputs");
+        )
+        .expect("valid inputs");
         assert_eq!(result.buyer_payable, Decimal::from(300));
         assert_eq!(result.seller_revenue, Decimal::from(270));
         assert_eq!(result.seller_profit, Decimal::from(165));
@@ -112,7 +105,8 @@ mod tests {
             Decimal::from(20),
             Decimal::from(100),
             CommissionPayer::Buyer,
-        ).expect("valid inputs");
+        )
+        .expect("valid inputs");
         assert_eq!(result.seller_revenue, Decimal::from(280));
         assert_eq!(result.buyer_payable, Decimal::from(310));
     }
