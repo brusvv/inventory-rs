@@ -71,7 +71,6 @@ pub enum MoneyError {
     CurrencyMismatch,
 }
 
-
 /// Stable product identity. Commercial and stock attributes belong to variants.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Product {
@@ -128,7 +127,10 @@ impl ProductVariant {
         {
             return Err(ProductError::InvalidDimension);
         }
-        if self.pieces_per_pack.is_some_and(|value| value <= Decimal::ZERO) {
+        if self
+            .pieces_per_pack
+            .is_some_and(|value| value <= Decimal::ZERO)
+        {
             return Err(ProductError::InvalidPackSize);
         }
         Ok(())
