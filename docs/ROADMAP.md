@@ -26,7 +26,8 @@ Status: foundation and first catalog vertical slice. No production or data-impor
 - [x] Configuration validation and structured logging.
 - [x] PostgreSQL-backed migration and HTTP smoke test in CI — migrations and catalog create/list/validation scenarios passed.
 - [ ] OpenAPI generation and versioning.
-- [ ] Authentication and first-owner bootstrap.
+- [x] Argon2 password hashing, first-owner bootstrap, bearer login/logout and session revocation.
+- [ ] Role-based permission enforcement, user management and login rate limiting.
 
 **Exit gate:** one documented command starts the stack; CI verifies a clean database migration and catalog API; first-owner setup is secure.
 
@@ -99,7 +100,8 @@ Status: foundation and first catalog vertical slice. No production or data-impor
 
 ## Phase 7 — User interface
 
-- [ ] Authentication and roles.
+- [x] Login screen and in-memory bearer session.
+- [ ] Role-based authorization and user management.
 - [ ] Dashboard.
 - [x] Initial product catalogue and variant editor.
 - [ ] Supplies workspace.
