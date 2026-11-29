@@ -1,7 +1,7 @@
 mod config;
 mod products;
 
-use axum::{routing::get, Router};
+use axum::{Router, routing::get};
 use sqlx::postgres::PgPoolOptions;
 use std::time::Duration;
 
