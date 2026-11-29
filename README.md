@@ -21,6 +21,18 @@ Inventory RS is a standalone replacement for the Google Sheets + Apps Script inv
 
 The catalog API uses bearer sessions and a one-time first-owner bootstrap. Compose still binds all published ports to loopback. Do not expose it publicly until authorization, rate limiting and production security hardening are complete.
 
+## Server resource planning
+
+For a single-VPS Docker Compose deployment (PostgreSQL, API, worker, web and Caddy), use these as **initial planning estimates**, not measured capacity guarantees:
+
+| Profile | CPU | RAM | SSD/NVMe | Intended use |
+|---|---:|---:|---:|---|
+| Minimum | 2 vCPU | 4 GB | 40 GB | One/few users, light traffic, small catalogue; limited headroom for maintenance and reports |
+| Recommended | 4 vCPU | 8 GB | 80 GB | Comfortable starting point for normal daily use, background jobs and database growth |
+| Growth headroom | 8 vCPU | 16 GB | 160 GB+ | More concurrent users, heavier reports/replay jobs or a larger operational history |
+
+The recommended profile is the sensible target for the complete application, rather than the current early MVP alone. The minimum profile is suitable for a trial or low-load start and may need tuning. Actual requirements depend on concurrent users, transaction volume, report complexity, backup retention and database size. Keep backups off the VPS (or on separately provisioned storage); do not count the only database disk as a backup destination. Leave free disk space for PostgreSQL maintenance, migrations, Docker image updates and temporary backup/restore operations. Monitor CPU, memory, disk usage and PostgreSQL growth after launch; scale based on observed metrics. See [deployment and resource requirements](docs/DEPLOYMENT_REQUIREMENTS.md) for assumptions and sizing notes.
+
 ## Architecture
 
 The initial topology is a modular monolith, not microservices:
