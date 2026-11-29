@@ -18,7 +18,7 @@ Inventory RS is a standalone replacement for the Google Sheets + Apps Script inv
 - React catalog UI.
 - Docker Compose development topology and GitHub Actions CI.
 
-The current catalog API is not yet authenticated. Compose binds published ports to loopback only. Do not expose it publicly.
+The catalog API uses bearer sessions and a one-time first-owner bootstrap. Compose still binds all published ports to loopback. Do not expose it publicly until authorization, rate limiting and production security hardening are complete.
 
 ## Architecture
 
