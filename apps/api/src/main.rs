@@ -1,44 +1,22 @@
 mod config;
+mod products;
 
-use axum::{Json, Router, routing::get};
-use serde::Serialize;
+use axum::{routing::get, Router};
 use sqlx::postgres::PgPoolOptions;
 use std::time::Duration;
 
-#[derive(Serialize)]
-struct Health {
-    status: &'static str,
-    service: &'static str,
-}
-
-async fn health() -> Json<Health> {
-    Json(Health {
-        status: "ok",
-        service: "inventory-api",
-    })
-}
-
-#[derive(Clone)]
-struct AppState {
-    db: sqlx::PgPool,
+async fn health() -> &'static str {
+    "ok"
 }
 
 async fn readiness(
-    axum::extract::State(state): axum::extract::State<AppState>,
-) -> Result<Json<Health>, (axum::http::StatusCode, Json<Health>)> {
-    match sqlx::query("SELECT 1").execute(&state.db).await {
-        Ok(_) => Ok(Json(Health {
-            status: "ready",
-            service: "inventory-api",
-        })),
-        Err(_) => Err((
-            axum::http::StatusCode::SERVICE_UNAVAILABLE,
-            Json(Health {
-                status: "not_ready",
-                service: "inventory-api",
-            }),
-        )),
-    }
+    axum::extract::State(db): axum::extract::State<sqlx::PgPool>,
+) -> Result<&'static str, axum::http::StatusCode> {
+    sqlx::query("SELECT 1")
+        .execute(&db)
+        .await
+        .map(|_| "ready")
+        .map_err(|_| axum::http::StatusCode::SERVICE_UNAVAILABLE)
 }
 
 #[tokio::main]
@@ -56,11 +34,20 @@ async fn main() -> anyhow::Result<()> {
         .connect(&config.database_url)
         .await?;
 
-    let state = AppState { db };
+    sqlx::migrate!("./../../migrations").run(&db).await?;
+
     let app = Router::new()
         .route("/health", get(health))
         .route("/ready", get(readiness))
-        .with_state(state);
+        .route(
+            "/api/v1/products",
+            get(products::list_products).post(products::create_product),
+        )
+        .route(
+            "/api/v1/products/{product_id}/variants",
+            get(products::list_variants).post(products::create_variant),
+        )
+        .with_state(db);
 
     let listener = tokio::net::TcpListener::bind(config.bind_addr).await?;
     tracing::info!(
