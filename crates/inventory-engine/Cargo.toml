@@ -7,4 +7,5 @@ license.workspace = true
 [dependencies]
 inventory-domain = { path = "../domain" }
 fifo-engine = { path = "../fifo-engine" }
+rust_decimal.workspace = true
 thiserror.workspace = true
