@@ -131,7 +131,7 @@ impl ProductVariant {
         }
         if self
             .pieces_per_pack
-            .is_some_and(|value| value <= Decimal::ZERO)
+            .is_some_and(|value| value <= Decimal::ZERO || value.fract() != Decimal::ZERO)
         {
             return Err(ProductError::InvalidPackSize);
         }
