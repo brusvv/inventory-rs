@@ -53,7 +53,9 @@ pub async fn bootstrap_owner_if_configured(db: &PgPool) -> anyhow::Result<()> {
             tracing::info!("owner bootstrap skipped; no bootstrap credentials configured");
             return Ok(());
         }
-        _ => bail!("BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD must be configured together"),
+        _ => {
+            bail!("BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD must be configured together")
+        }
     };
 
     let email = email.trim().to_ascii_lowercase();
@@ -164,10 +166,7 @@ pub async fn login(
     }))
 }
 
-pub async fn logout(
-    State(db): State<PgPool>,
-    headers: HeaderMap,
-) -> Result<StatusCode, ApiError> {
+pub async fn logout(State(db): State<PgPool>, headers: HeaderMap) -> Result<StatusCode, ApiError> {
     let token = bearer_token(&headers).ok_or_else(ApiError::unauthorized)?;
     sqlx::query(
         "UPDATE sessions
