@@ -64,7 +64,7 @@ Status: foundation and first catalog vertical slice. No production or data-impor
 - [x] Product variant list/create API.
 - [x] Product catalogue UI and variant editor.
 - [x] Typed variant fields for diameter, thickness, shape, material, foam presence and pieces per pack.
-- [ ] Product update/archive and optimistic concurrency.
+- [x] Product update/archive and optimistic concurrency.
 - [ ] Supplier management.
 - [ ] Supply drafts and lifecycle.
 - [ ] Multiple shipments per supply.
