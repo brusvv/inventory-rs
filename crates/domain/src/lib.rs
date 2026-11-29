@@ -123,7 +123,9 @@ impl ProductVariant {
             return Err(ProductError::EmptyVariantIdentity);
         }
         if self.diameter_mm.is_some_and(|value| value <= Decimal::ZERO)
-            || self.thickness_mm.is_some_and(|value| value <= Decimal::ZERO)
+            || self
+                .thickness_mm
+                .is_some_and(|value| value <= Decimal::ZERO)
         {
             return Err(ProductError::InvalidDimension);
         }
