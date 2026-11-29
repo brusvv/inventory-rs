@@ -1,7 +1,7 @@
 use axum::{
     Json,
     extract::{Path, Query, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
 use inventory_domain::{Product, ProductVariant};
@@ -113,8 +113,10 @@ pub struct VariantResponse {
 
 pub async fn list_products(
     State(db): State<PgPool>,
+    headers: HeaderMap,
     Query(pagination): Query<Pagination>,
 ) -> Result<Json<Vec<ProductResponse>>, ApiError> {
+    let _actor_id = crate::auth::require_user(&db, &headers).await?;
     let limit = pagination.limit.unwrap_or(50).clamp(1, 100);
     let offset = pagination.offset.unwrap_or(0).max(0);
     let products = sqlx::query_as::<_, ProductResponse>(
@@ -134,8 +136,10 @@ pub async fn list_products(
 
 pub async fn create_product(
     State(db): State<PgPool>,
+    headers: HeaderMap,
     Json(input): Json<CreateProductRequest>,
 ) -> Result<(StatusCode, Json<ProductResponse>), ApiError> {
+    let _actor_id = crate::auth::require_user(&db, &headers).await?;
     let product = Product {
         id: Uuid::new_v4(),
         sku: normalize_optional(input.sku),
@@ -171,8 +175,10 @@ pub async fn create_product(
 
 pub async fn list_variants(
     State(db): State<PgPool>,
+    headers: HeaderMap,
     Path(product_id): Path<Uuid>,
 ) -> Result<Json<Vec<VariantResponse>>, ApiError> {
+    let _actor_id = crate::auth::require_user(&db, &headers).await?;
     let variants = sqlx::query_as::<_, VariantResponse>(
         "SELECT id, product_id, variant_code, name, diameter_mm, thickness_mm,
                 shape, material, foam_present, pieces_per_pack, status
@@ -189,9 +195,11 @@ pub async fn list_variants(
 
 pub async fn create_variant(
     State(db): State<PgPool>,
+    headers: HeaderMap,
     Path(product_id): Path<Uuid>,
     Json(input): Json<CreateVariantRequest>,
 ) -> Result<(StatusCode, Json<VariantResponse>), ApiError> {
+    let _actor_id = crate::auth::require_user(&db, &headers).await?;
     let variant = ProductVariant {
         id: Uuid::new_v4(),
         product_id,
