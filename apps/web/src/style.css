@@ -1,0 +1,17 @@
+:root { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #e5e7eb; background: #0b1020; font-synthesis: none; text-rendering: optimizeLegibility; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: radial-gradient(ellipse at 15% 0%, #1b2a45 0, #0b1020 48rem); }
+.shell { width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 30px 0 40px; }
+header { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #293348; padding-bottom: 22px; }
+.mark { display:grid; place-items:center; width:40px; height:40px; border-radius:12px; background:#b9f27c; color:#172313; font-weight:900; }
+header strong, header span { display:block; } header span { color:#94a3b8; font-size:12px; margin-top:3px; }
+.status { margin-left:auto; border:1px solid #3e6441; color:#b9f27c !important; border-radius:99px; padding:7px 12px; }
+.hero { padding:85px 0 60px; max-width:720px; } .eyebrow { color:#b9f27c; letter-spacing:.18em; font-size:11px; font-weight:700; }
+h1 { font-size:clamp(52px, 8vw, 88px); line-height:.98; letter-spacing:-.065em; margin:20px 0; } h1 em { color:#b9f27c; font-style:normal; }
+.lead { color:#aab6c9; font-size:18px; line-height:1.7; max-width:630px; }
+.grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+article { border:1px solid #293348; background:#111a2caa; border-radius:16px; padding:22px; min-height:170px; }
+article small { color:#b9f27c; font-variant-numeric:tabular-nums; } article h2 { margin:18px 0 7px; font-size:20px; } article p { color:#94a3b8; font-size:14px; line-height:1.5; } article span { color:#63748e; font-size:11px; text-transform:uppercase; letter-spacing:.12em; }
+footer { border-top:1px solid #293348; margin-top:45px; padding-top:20px; color:#64748b; font-size:12px; }
+@media (max-width:720px) { .grid { grid-template-columns:repeat(2,1fr); } .hero { padding:60px 0 40px; } }
+@media (max-width:480px) { .grid { grid-template-columns:1fr; } .shell { width:calc(100% - 32px); } }
