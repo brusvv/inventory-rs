@@ -122,6 +122,7 @@ Status: foundation and first catalog vertical slice. No production or data-impor
 - [ ] VPS deployment after authentication and security hardening.
 - [ ] TLS, security headers and health checks.
 - [ ] Upgrade and rollback procedure.
+- [x] Initial VPS resource sizing guidance (planning estimates; pending real workload benchmarks).
 - [ ] Operational documentation.
 
 **Exit gate:** successful restore drill and repeatable clean deployment.
