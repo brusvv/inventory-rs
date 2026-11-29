@@ -217,7 +217,9 @@ pub async fn update_product(
         brand: normalize_optional(input.brand),
         description: normalize_optional(input.description),
     };
-    product.validate().map_err(|error| ApiError::bad_request(error.to_string()))?;
+    product
+        .validate()
+        .map_err(|error| ApiError::bad_request(error.to_string()))?;
 
     let result = sqlx::query_as::<_, ProductResponse>(
         "UPDATE products
@@ -396,7 +398,9 @@ pub async fn update_variant(
         foam_present: input.foam_present,
         pieces_per_pack: input.pieces_per_pack,
     };
-    variant.validate().map_err(|error| ApiError::bad_request(error.to_string()))?;
+    variant
+        .validate()
+        .map_err(|error| ApiError::bad_request(error.to_string()))?;
 
     let result = sqlx::query_as::<_, VariantResponse>(
         "UPDATE product_variants
