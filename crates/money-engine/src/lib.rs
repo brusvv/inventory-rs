@@ -64,6 +64,7 @@ pub fn calculate_sale(
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)]
 mod tests {
     use super::*;
 
