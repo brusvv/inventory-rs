@@ -1,23 +1,201 @@
-import React from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import './style.css';
 
-function App() {
-  return <main className="shell">
-    <header><div className="mark">DI</div><div><strong>Inventory RS</strong><span>Independent inventory management</span></div><span className="status">Foundation</span></header>
-    <section className="hero"><p className="eyebrow">SELF-HOSTED · OPEN ARCHITECTURE</p><h1>Your inventory.<br/><em>Your data.</em></h1><p className="lead">A standalone inventory and finance workspace powered by Rust and PostgreSQL. The foundation is being assembled; no business data has been imported.</p></section>
-    <section className="grid">
-      {[
-        ['01','Catalog','Products, variants and attributes'],
-        ['02','Supplies','Procurement, shipments and receiving'],
-        ['03','Warehouse','Ledger, stock balances and FIFO'],
-        ['04','Orders','Sales, dispatch and returns'],
-        ['05','Finance','Commission, COGS and profit'],
-        ['06','System','Audit, backup and configuration']
-      ].map(([n,title,desc]) => <article key={n}><small>{n}</small><h2>{title}</h2><p>{desc}</p><span>Planned module</span></article>)}
-    </section>
-    <footer>PostgreSQL is the source of truth · No Google dependency</footer>
-  </main>;
+type Product = {
+  id: string; sku: string | null; name: string; brand: string | null;
+  description: string | null; status: string;
+};
+type Variant = {
+  id: string; product_id: string; variant_code: string; name: string;
+  diameter_mm: string | null; thickness_mm: string | null; shape: string | null;
+  material: string | null; foam_present: boolean | null;
+  pieces_per_pack: string | null; status: string;
+};
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...init?.headers },
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as { error?: string } | null;
+    throw new Error(payload?.error ?? 'Request failed (' + response.status + ')');
+  }
+  return response.json() as Promise<T>;
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);
+function App() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [variants, setVariants] = useState<Variant[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [showProductForm, setShowProductForm] = useState(false);
+  const [showVariantForm, setShowVariantForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  async function loadProducts() {
+    setLoading(true);
+    setError('');
+    try {
+      const result = await api<Product[]>('/api/v1/products');
+      setProducts(result);
+      setSelected((current) => current && result.some((p) => p.id === current) ? current : result[0]?.id ?? null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось загрузить каталог');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadVariants(productId: string) {
+    try {
+      setVariants(await api<Variant[]>('/api/v1/products/' + productId + '/variants'));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось загрузить варианты');
+    }
+  }
+
+  useEffect(() => { void loadProducts(); }, []);
+  useEffect(() => {
+    if (selected) void loadVariants(selected);
+    else setVariants([]);
+  }, [selected]);
+
+  async function submitProduct(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    setSaving(true);
+    setError('');
+    try {
+      const created = await api<Product>('/api/v1/products', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: String(form.get('name') ?? ''),
+          sku: String(form.get('sku') ?? ''),
+          brand: String(form.get('brand') ?? ''),
+          description: String(form.get('description') ?? ''),
+        }),
+      });
+      setProducts((items) => [...items, created].sort((a, b) => a.name.localeCompare(b.name)));
+      setSelected(created.id);
+      setShowProductForm(false);
+      formElement.reset();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось создать товар');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitVariant(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const decimal = (key: string) => {
+      const value = String(form.get(key) ?? '').trim().replace(',', '.');
+      return value === '' ? null : value;
+    };
+    const foam = String(form.get('foam_present') ?? '');
+    setSaving(true);
+    setError('');
+    try {
+      const created = await api<Variant>('/api/v1/products/' + selected + '/variants', {
+        method: 'POST',
+        body: JSON.stringify({
+          variant_code: String(form.get('variant_code') ?? ''),
+          name: String(form.get('name') ?? ''),
+          diameter_mm: decimal('diameter_mm'),
+          thickness_mm: decimal('thickness_mm'),
+          shape: String(form.get('shape') ?? ''),
+          material: String(form.get('material') ?? ''),
+          foam_present: foam === '' ? null : foam === 'true',
+          pieces_per_pack: decimal('pieces_per_pack'),
+        }),
+      });
+      setVariants((items) => [...items, created].sort((a, b) => a.name.localeCompare(b.name)));
+      setShowVariantForm(false);
+      formElement.reset();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось создать вариант');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const selectedProduct = products.find((p) => p.id === selected) ?? null;
+
+  return (
+    <main className="app-shell">
+      <header className="topbar">
+        <a className="brand" href="#"><span className="brand-mark">IR</span><span><b>Inventory RS</b><small>Склад и финансы</small></span></a>
+        <span className="environment"><i /> FOUNDATION</span>
+      </header>
+
+      <section className="page-heading">
+        <div><p className="eyebrow">УПРАВЛЕНИЕ ДАННЫМИ</p><h1>Каталог товаров</h1><p className="subheading">Товары и отдельно учитываемые варианты. Данные хранятся в PostgreSQL.</p></div>
+        <button className="primary" onClick={() => setShowProductForm((v) => !v)}>＋ Новый товар</button>
+      </section>
+
+      {error && <div className="alert" role="alert">{error}<button onClick={() => setError('')}>×</button></div>}
+
+      {showProductForm && <section className="form-panel">
+        <div className="panel-heading"><div><p className="eyebrow">КАТАЛОГ</p><h2>Новый товар</h2></div><button className="icon-button" onClick={() => setShowProductForm(false)}>×</button></div>
+        <form onSubmit={submitProduct} className="form-grid">
+          <label>Название *<input name="name" required maxLength={180} placeholder="Например, X-Raypad Jade Air" /></label>
+          <label>Артикул / SKU<input name="sku" maxLength={80} placeholder="Необязательно" /></label>
+          <label>Бренд<input name="brand" maxLength={120} /></label>
+          <label className="wide">Описание<textarea name="description" rows={2} /></label>
+          <div className="form-actions"><button type="button" className="secondary" onClick={() => setShowProductForm(false)}>Отмена</button><button className="primary" disabled={saving}>{saving ? 'Сохранение…' : 'Создать товар'}</button></div>
+        </form>
+      </section>}
+
+      <section className="catalog-layout">
+        <aside className="product-list">
+          <div className="list-heading"><span>ТОВАРЫ</span><b>{products.length}</b></div>
+          {loading ? <p className="muted empty">Загрузка каталога…</p> : products.length === 0 ? <div className="empty"><span className="empty-icon">□</span><b>Каталог пока пуст</b><p>Создай первый товар — варианты добавляются отдельно.</p></div> : products.map((product) => (
+            <button key={product.id} className={'product-item ' + (selected === product.id ? 'active' : '')} onClick={() => setSelected(product.id)}>
+              <span className="product-avatar">{product.name.slice(0, 1).toUpperCase()}</span>
+              <span className="product-copy"><b>{product.name}</b><small>{product.brand || product.sku || 'Без бренда'}</small></span>
+              <span className="chevron">›</span>
+            </button>
+          ))}
+        </aside>
+
+        <section className="detail-panel">
+          {!selectedProduct ? <div className="empty detail-empty"><span className="empty-icon">▤</span><b>Выбери товар</b><p>Здесь появятся его варианты и параметры.</p></div> : <>
+            <div className="detail-heading">
+              <div><p className="eyebrow">КАРТОЧКА ТОВАРА</p><h2>{selectedProduct.name}</h2><p className="muted">{selectedProduct.brand || 'Бренд не указан'}{selectedProduct.sku ? ' · ' + selectedProduct.sku : ''}</p></div>
+              <button className="secondary" onClick={() => setShowVariantForm((v) => !v)}>＋ Добавить вариант</button>
+            </div>
+            {selectedProduct.description && <p className="description">{selectedProduct.description}</p>}
+
+            {showVariantForm && <form onSubmit={submitVariant} className="variant-form">
+              <div className="form-title">Новый вариант товара</div>
+              <div className="form-grid">
+                <label>Код варианта *<input name="variant_code" required placeholder="Например, 6.5-MM" /></label>
+                <label>Название варианта *<input name="name" required placeholder="6,5 мм" /></label>
+                <label>Диаметр, мм<input name="diameter_mm" inputMode="decimal" placeholder="6,5" /></label>
+                <label>Толщина, мм<input name="thickness_mm" inputMode="decimal" placeholder="0,85" /></label>
+                <label>Форма<input name="shape" placeholder="Balanced Flat" /></label>
+                <label>Материал<input name="material" placeholder="PTFE" /></label>
+                <label>Наличие пены<select name="foam_present" defaultValue=""><option value="">Не указано</option><option value="true">Есть</option><option value="false">Нет</option></select></label>
+                <label>Точек в упаковке<input name="pieces_per_pack" inputMode="numeric" placeholder="40" /></label>
+                <div className="form-actions"><button type="button" className="secondary" onClick={() => setShowVariantForm(false)}>Отмена</button><button className="primary" disabled={saving}>{saving ? 'Сохранение…' : 'Добавить вариант'}</button></div>
+              </div>
+            </form>}
+
+            <div className="variant-heading"><div><h3>Варианты</h3><p className="muted">Конфигурации, которые можно учитывать на складе отдельно</p></div><span className="count">{variants.length}</span></div>
+            {variants.length === 0 ? <div className="empty variants-empty"><b>Вариантов пока нет</b><p>Добавь первый вариант с нужными характеристиками.</p></div> : <div className="table-wrap"><table><thead><tr><th>Вариант</th><th>Диаметр</th><th>Толщина</th><th>Форма</th><th>Материал</th><th>Пена</th><th>Точек / уп.</th></tr></thead><tbody>{variants.map((variant) => <tr key={variant.id}><td><b>{variant.name}</b><small>{variant.variant_code}</small></td><td>{variant.diameter_mm ? variant.diameter_mm.replace('.', ',') + ' мм' : '—'}</td><td>{variant.thickness_mm ? variant.thickness_mm.replace('.', ',') + ' мм' : '—'}</td><td>{variant.shape || '—'}</td><td>{variant.material || '—'}</td><td>{variant.foam_present === null ? '—' : variant.foam_present ? 'Есть' : 'Нет'}</td><td>{variant.pieces_per_pack || '—'}</td></tr>)}</tbody></table></div>}
+          </>}
+        </section>
+      </section>
+      <footer className="footer"><span>Inventory RS · Foundation 0.1</span><span>PostgreSQL · Rust · React</span></footer>
+    </main>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')!).render(<App />);
