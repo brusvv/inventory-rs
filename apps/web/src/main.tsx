@@ -4,14 +4,14 @@ import './style.css';
 
 type Product = {
   id: string; sku: string | null; name: string; brand: string | null;
-  description: string | null; status: string;
+  description: string | null; status: string; version: number;
 };
 type User = { id: string; email: string; display_name: string };
 type Variant = {
   id: string; product_id: string; variant_code: string; name: string;
   diameter_mm: string | null; thickness_mm: string | null; shape: string | null;
   material: string | null; foam_present: boolean | null;
-  pieces_per_pack: string | null; status: string;
+  pieces_per_pack: string | null; status: string; version: number;
 };
 
 async function api<T>(path: string, init?: RequestInit, token?: string | null): Promise<T> {
@@ -43,6 +43,8 @@ function App() {
   const [error, setError] = useState('');
   const [showProductForm, setShowProductForm] = useState(false);
   const [showVariantForm, setShowVariantForm] = useState(false);
+  const [showProductEdit, setShowProductEdit] = useState(false);
+  const [editingVariantId, setEditingVariantId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   async function loadProducts() {
@@ -147,6 +149,111 @@ function App() {
     }
   }
 
+  async function submitProductUpdate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedProduct) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    setSaving(true);
+    setError('');
+    try {
+      const updated = await api<Product>('/api/v1/products/' + selectedProduct.id, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          expected_version: selectedProduct.version,
+          name: String(form.get('name') ?? ''),
+          sku: String(form.get('sku') ?? ''),
+          brand: String(form.get('brand') ?? ''),
+          description: String(form.get('description') ?? ''),
+        }),
+      }, token);
+      setProducts((items) => items.map((item) => item.id === updated.id ? updated : item).sort((a, b) => a.name.localeCompare(b.name)));
+      setShowProductEdit(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось обновить товар');
+      if (e instanceof Error && e.message.includes('409')) await loadProducts();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function archiveProduct() {
+    if (!selectedProduct || !window.confirm('Архивировать товар и все его активные варианты? Исторические ссылки сохранятся.')) return;
+    setSaving(true);
+    setError('');
+    try {
+      await api<void>('/api/v1/products/' + selectedProduct.id + '/archive', {
+        method: 'POST',
+        body: JSON.stringify({ expected_version: selectedProduct.version }),
+      }, token);
+      setShowProductEdit(false);
+      setEditingVariantId(null);
+      await loadProducts();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось архивировать товар');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitVariantUpdate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedProduct || !editingVariantId) return;
+    const current = variants.find((item) => item.id === editingVariantId);
+    if (!current) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const decimal = (key: string) => {
+      const value = String(form.get(key) ?? '').trim().replace(',', '.');
+      return value === '' ? null : value;
+    };
+    const foam = String(form.get('foam_present') ?? '');
+    setSaving(true);
+    setError('');
+    try {
+      const updated = await api<Variant>('/api/v1/products/' + selectedProduct.id + '/variants/' + current.id, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          expected_version: current.version,
+          variant_code: String(form.get('variant_code') ?? ''),
+          name: String(form.get('name') ?? ''),
+          diameter_mm: decimal('diameter_mm'),
+          thickness_mm: decimal('thickness_mm'),
+          shape: String(form.get('shape') ?? ''),
+          material: String(form.get('material') ?? ''),
+          foam_present: foam === '' ? null : foam === 'true',
+          pieces_per_pack: decimal('pieces_per_pack'),
+        }),
+      }, token);
+      setVariants((items) => items.map((item) => item.id === updated.id ? updated : item).sort((a, b) => a.name.localeCompare(b.name)));
+      setEditingVariantId(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось обновить вариант');
+      if (e instanceof Error && e.message.includes('409')) await loadVariants(selectedProduct.id);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function archiveVariant(variant: Variant) {
+    if (!selectedProduct || !window.confirm('Архивировать вариант? Исторические ссылки сохранятся.')) return;
+    setSaving(true);
+    setError('');
+    try {
+      await api<void>('/api/v1/products/' + selectedProduct.id + '/variants/' + variant.id + '/archive', {
+        method: 'POST',
+        body: JSON.stringify({ expected_version: variant.version }),
+      }, token);
+      setVariants((items) => items.filter((item) => item.id !== variant.id));
+      setEditingVariantId(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось архивировать вариант');
+      if (e instanceof Error && e.message.includes('409')) await loadVariants(selectedProduct.id);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function submitVariant(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected) return;
@@ -221,6 +328,17 @@ function App() {
         </form>
       </section>}
 
+      {showProductEdit && selectedProduct && <section className="form-panel">
+        <div className="panel-heading"><div><p className="eyebrow">КАТАЛОГ</p><h2>Редактирование товара</h2></div><button className="icon-button" onClick={() => setShowProductEdit(false)}>×</button></div>
+        <form onSubmit={submitProductUpdate} className="form-grid">
+          <label>Название *<input name="name" required maxLength={180} defaultValue={selectedProduct.name} /></label>
+          <label>Артикул / SKU<input name="sku" maxLength={80} defaultValue={selectedProduct.sku ?? ''} /></label>
+          <label>Бренд<input name="brand" maxLength={120} defaultValue={selectedProduct.brand ?? ''} /></label>
+          <label className="wide">Описание<textarea name="description" rows={2} defaultValue={selectedProduct.description ?? ''} /></label>
+          <div className="form-actions"><button type="button" className="secondary" onClick={() => setShowProductEdit(false)}>Отмена</button><button className="primary" disabled={saving}>{saving ? 'Сохранение…' : 'Сохранить изменения'}</button></div>
+        </form>
+      </section>}
+
       <section className="catalog-layout">
         <aside className="product-list">
           <div className="list-heading"><span>ТОВАРЫ</span><b>{products.length}</b></div>
@@ -237,7 +355,11 @@ function App() {
           {!selectedProduct ? <div className="empty detail-empty"><span className="empty-icon">▤</span><b>Выбери товар</b><p>Здесь появятся его варианты и параметры.</p></div> : <>
             <div className="detail-heading">
               <div><p className="eyebrow">КАРТОЧКА ТОВАРА</p><h2>{selectedProduct.name}</h2><p className="muted">{selectedProduct.brand || 'Бренд не указан'}{selectedProduct.sku ? ' · ' + selectedProduct.sku : ''}</p></div>
-              <button className="secondary" onClick={() => setShowVariantForm((v) => !v)}>＋ Добавить вариант</button>
+              <div className="detail-actions">
+                <button className="secondary" onClick={() => { setShowProductEdit((v) => !v); setShowVariantForm(false); }}>Редактировать</button>
+                <button className="secondary" onClick={() => void archiveProduct()} disabled={saving}>Архивировать</button>
+                <button className="secondary" onClick={() => setShowVariantForm((v) => !v)}>＋ Добавить вариант</button>
+              </div>
             </div>
             {selectedProduct.description && <p className="description">{selectedProduct.description}</p>}
 
@@ -257,7 +379,24 @@ function App() {
             </form>}
 
             <div className="variant-heading"><div><h3>Варианты</h3><p className="muted">Конфигурации, которые можно учитывать на складе отдельно</p></div><span className="count">{variants.length}</span></div>
-            {variants.length === 0 ? <div className="empty variants-empty"><b>Вариантов пока нет</b><p>Добавь первый вариант с нужными характеристиками.</p></div> : <div className="table-wrap"><table><thead><tr><th>Вариант</th><th>Диаметр</th><th>Толщина</th><th>Форма</th><th>Материал</th><th>Пена</th><th>Точек / уп.</th></tr></thead><tbody>{variants.map((variant) => <tr key={variant.id}><td><b>{variant.name}</b><small>{variant.variant_code}</small></td><td>{variant.diameter_mm ? formatDecimal(variant.diameter_mm) + ' мм' : '—'}</td><td>{variant.thickness_mm ? formatDecimal(variant.thickness_mm) + ' мм' : '—'}</td><td>{variant.shape || '—'}</td><td>{variant.material || '—'}</td><td>{variant.foam_present === null ? '—' : variant.foam_present ? 'Есть' : 'Нет'}</td><td>{formatDecimal(variant.pieces_per_pack)}</td></tr>)}</tbody></table></div>}
+            {variants.length === 0 ? <div className="empty variants-empty"><b>Вариантов пока нет</b><p>Добавь первый вариант с нужными характеристиками.</p></div> : <div className="table-wrap"><table><thead><tr><th>Вариант</th><th>Диаметр</th><th>Толщина</th><th>Форма</th><th>Материал</th><th>Пена</th><th>Точек / уп.</th><th>Действия</th></tr></thead><tbody>{variants.map((variant) => <tr key={variant.id}><td><b>{variant.name}</b><small>{variant.variant_code}</small></td><td>{variant.diameter_mm ? formatDecimal(variant.diameter_mm) + ' мм' : '—'}</td><td>{variant.thickness_mm ? formatDecimal(variant.thickness_mm) + ' мм' : '—'}</td><td>{variant.shape || '—'}</td><td>{variant.material || '—'}</td><td>{variant.foam_present === null ? '—' : variant.foam_present ? 'Есть' : 'Нет'}</td><td>{formatDecimal(variant.pieces_per_pack)}</td><td><button className="text-button" onClick={() => setEditingVariantId(variant.id)}>Изменить</button><button className="text-button danger" onClick={() => void archiveVariant(variant)} disabled={saving}>В архив</button></td></tr>)}</tbody></table></div>}
+            {editingVariantId && variants.find((item) => item.id === editingVariantId) && (() => {
+              const item = variants.find((variant) => variant.id === editingVariantId)!;
+              return <form onSubmit={submitVariantUpdate} className="variant-form">
+                <div className="form-title">Редактирование варианта: {item.name}</div>
+                <div className="form-grid">
+                  <label>Код варианта *<input name="variant_code" required defaultValue={item.variant_code} /></label>
+                  <label>Название варианта *<input name="name" required defaultValue={item.name} /></label>
+                  <label>Диаметр, мм<input name="diameter_mm" inputMode="decimal" defaultValue={item.diameter_mm ?? ''} /></label>
+                  <label>Толщина, мм<input name="thickness_mm" inputMode="decimal" defaultValue={item.thickness_mm ?? ''} /></label>
+                  <label>Форма<input name="shape" defaultValue={item.shape ?? ''} /></label>
+                  <label>Материал<input name="material" defaultValue={item.material ?? ''} /></label>
+                  <label>Наличие пены<select name="foam_present" defaultValue={item.foam_present === null ? '' : String(item.foam_present)}><option value="">Не указано</option><option value="true">Есть</option><option value="false">Нет</option></select></label>
+                  <label>Точек в упаковке<input name="pieces_per_pack" inputMode="numeric" defaultValue={item.pieces_per_pack ?? ''} /></label>
+                  <div className="form-actions"><button type="button" className="secondary" onClick={() => setEditingVariantId(null)}>Отмена</button><button className="primary" disabled={saving}>{saving ? 'Сохранение…' : 'Сохранить вариант'}</button></div>
+                </div>
+              </form>;
+            })()}
           </>}
         </section>
       </section>
