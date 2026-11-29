@@ -17,5 +17,38 @@ services:
       timeout: 3s
       retries: 10
 
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    container_name: inventory-rs-api
+    restart: unless-stopped
+    environment:
+      APP_HOST: 0.0.0.0
+      APP_PORT: 8080
+      DATABASE_URL: postgres://inventory:${POSTGRES_PASSWORD:-inventory_dev_only}@postgres:5432/inventory
+      LOG_LEVEL: info
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  worker:
+    build:
+      context: ..
+      dockerfile: apps/worker/Dockerfile
+    container_name: inventory-rs-worker
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    container_name: inventory-rs-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:80"
+
 volumes:
   inventory_postgres:
