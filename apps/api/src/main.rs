@@ -1,7 +1,11 @@
+mod auth;
 mod config;
 mod products;
 
-use axum::{Router, routing::get};
+use axum::{
+    Router,
+    routing::{get, post},
+};
 use sqlx::postgres::PgPoolOptions;
 use std::time::Duration;
 
@@ -35,10 +39,13 @@ async fn main() -> anyhow::Result<()> {
         .await?;
 
     sqlx::migrate!("./../../migrations").run(&db).await?;
+    auth::bootstrap_owner_if_configured(&db).await?;
 
     let app = Router::new()
         .route("/health", get(health))
         .route("/ready", get(readiness))
+        .route("/api/v1/auth/login", post(auth::login))
+        .route("/api/v1/auth/logout", post(auth::logout))
         .route(
             "/api/v1/products",
             get(products::list_products).post(products::create_product),
