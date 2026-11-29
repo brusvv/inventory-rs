@@ -1,14 +1,15 @@
 # Implementation Roadmap
 
-Status: foundation plan; no runtime or production acceptance has been claimed.
+Status: foundation and first catalog vertical slice. No production or data-import acceptance has been claimed.
 
-## Phase 0 — Specification (current)
+## Phase 0 — Specification
 
 - [x] Establish product boundary and modular monolith direction.
 - [x] Define initial Rust workspace layout.
 - [x] Document logical database model.
 - [x] Document FIFO invariants and golden scenarios.
 - [x] Document money rules and known control example.
+- [x] Create domain decision register and questionnaire.
 - [ ] Confirm unresolved business policies.
 - [ ] Review architecture and approve ADRs.
 
@@ -16,34 +17,40 @@ Status: foundation plan; no runtime or production acceptance has been claimed.
 
 ## Phase 1 — Repository and engineering foundation
 
-- [ ] Cargo workspace and crate manifests.
-- [ ] Minimal Axum API with health/readiness.
-- [ ] PostgreSQL connection pool and first SQLx migration.
-- [ ] React + TypeScript + Vite web shell.
-- [ ] Docker Compose for local development.
-- [ ] Formatting, linting and tests in GitHub Actions.
-- [ ] Configuration validation and structured logging.
+- [x] Cargo workspace and crate manifests.
+- [x] Minimal Axum API with health/readiness.
+- [x] PostgreSQL connection pool and versioned SQLx migrations.
+- [x] React + TypeScript + Vite web shell.
+- [x] Docker Compose local development topology.
+- [x] Formatting, linting and unit tests in GitHub Actions.
+- [x] Configuration validation and structured logging.
+- [ ] PostgreSQL-backed migration and HTTP smoke test in CI — newly added, awaiting first green run.
 - [ ] OpenAPI generation and versioning.
+- [ ] Authentication and first-owner bootstrap.
 
-**Exit gate:** one documented command starts the stack; CI passes; migration applies to an empty database.
+**Exit gate:** one documented command starts the stack; CI verifies a clean database migration and catalog API; first-owner setup is secure.
 
 ## Phase 2 — Domain Core
 
-- [ ] Domain IDs, Money, Currency, Quantity and business date/time types.
+- [x] Currency and exact-decimal Money value objects.
+- [x] Product and separately stocked ProductVariant types.
+- [x] Deterministic FIFO allocator as a pure function.
+- [x] Commission arithmetic for BUYER and SELLER payer cases.
+- [x] Initial unit tests for money, currency, FIFO and variant validation.
+- [ ] Domain IDs, Quantity and business date/time types.
 - [ ] Inventory movement model.
-- [ ] Cost layers and FIFO allocations.
-- [ ] Deterministic FIFO allocator as a pure function.
-- [ ] Money engine formulas with approved rounding.
+- [ ] Cost layer and FIFO allocation persistence contracts.
+- [ ] Approved rounding policy and boundary tests.
 - [ ] Property-based tests and golden fixtures.
 
-**Exit gate:** FIFO and money engine tests pass without HTTP or database dependencies.
+**Exit gate:** FIFO and money rules are approved and tested without HTTP or database dependencies.
 
 ## Phase 3 — Persistence and transactional use cases
 
-- [ ] PostgreSQL repositories.
+- [ ] PostgreSQL repositories separated from HTTP handlers.
 - [ ] Atomic receipt posting.
 - [ ] Atomic sale posting.
-- [ ] Idempotency records.
+- [ ] Idempotency middleware and command records.
 - [ ] Concurrency strategy and retry policy.
 - [ ] Audit event persistence.
 - [ ] Reconciliation queries.
@@ -52,7 +59,11 @@ Status: foundation plan; no runtime or production acceptance has been claimed.
 
 ## Phase 4 — Product and procurement workflows
 
-- [ ] Product catalogue and variants.
+- [x] Product list/create API.
+- [x] Product variant list/create API.
+- [x] Product catalogue UI and variant editor.
+- [x] Typed variant fields for diameter, thickness, shape, material, foam presence and pieces per pack.
+- [ ] Product update/archive and optimistic concurrency.
 - [ ] Supplier management.
 - [ ] Supply drafts and lifecycle.
 - [ ] Multiple shipments per supply.
@@ -76,8 +87,9 @@ Status: foundation plan; no runtime or production acceptance has been claimed.
 
 ## Phase 6 — Finance
 
-- [ ] Commission and discount rules.
-- [ ] Money rounding policy.
+- [x] Initial commission arithmetic for BUYER and SELLER payer cases.
+- [ ] Versioned commission and discount rules.
+- [ ] Approved money rounding policy.
 - [ ] Financial journal and chart of accounts.
 - [ ] Revenue, COGS and profit projections.
 - [ ] Period closure and snapshots.
@@ -89,7 +101,7 @@ Status: foundation plan; no runtime or production acceptance has been claimed.
 
 - [ ] Authentication and roles.
 - [ ] Dashboard.
-- [ ] Products and product detail.
+- [x] Initial product catalogue and variant editor.
 - [ ] Supplies workspace.
 - [ ] Orders and returns.
 - [ ] Warehouse ledger and FIFO trace.
@@ -100,10 +112,12 @@ Status: foundation plan; no runtime or production acceptance has been claimed.
 
 ## Phase 8 — Backup, deployment and operations
 
+- [x] Local Docker Compose topology.
+- [x] Loopback-only host port binding for the unauthenticated development build.
 - [ ] Encrypted off-host backups.
 - [ ] Restore into a disposable environment.
 - [ ] Backup verification and retention dry-run.
-- [ ] VPS Compose deployment.
+- [ ] VPS deployment after authentication and security hardening.
 - [ ] TLS, security headers and health checks.
 - [ ] Upgrade and rollback procedure.
 - [ ] Operational documentation.
