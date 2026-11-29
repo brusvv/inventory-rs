@@ -1,0 +1,11 @@
+.git
+.github
+**/node_modules
+**/dist
+**/target
+target
+.env
+.env.*
+*.log
+*.tmp
+.DS_Store
