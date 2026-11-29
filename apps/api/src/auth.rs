@@ -47,12 +47,13 @@ pub async fn bootstrap_owner_if_configured(db: &PgPool) -> anyhow::Result<()> {
     let email = env::var("BOOTSTRAP_ADMIN_EMAIL").ok();
     let password = env::var("BOOTSTRAP_ADMIN_PASSWORD").ok();
 
-    let (Some(email), Some(password)) = (email, password) else {
-        if email.is_some() || password.is_some() {
-            bail!("BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD must be configured together");
+    let (email, password) = match (email, password) {
+        (Some(email), Some(password)) => (email, password),
+        (None, None) => {
+            tracing::info!("owner bootstrap skipped; no bootstrap credentials configured");
+            return Ok(());
         }
-        tracing::info!("owner bootstrap skipped; no bootstrap credentials configured");
-        return Ok(());
+        _ => bail!("BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD must be configured together"),
     };
 
     let email = email.trim().to_ascii_lowercase();
